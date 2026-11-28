@@ -1921,6 +1921,18 @@
    "tas": null,
    "thumbFile": "data/thumbs/tmx-13793240.jpg"
   },
+  "45": {
+   "tmx": 13798383,
+   "name": "[2.0] SpeedTAS 2 #45",
+   "authors": [
+    "kristian55"
+   ],
+   "authorTime": 18250,
+   "wr": null,
+   "thumb": true,
+   "tas": null,
+   "thumbFile": "data/thumbs/tmx-13798383.jpg"
+  },
   "100": {
    "tmx": 13732484,
    "name": "SpeedTAS #100",
@@ -1991,5 +2003,5 @@
    }
   }
  },
- "updatedAt": "2026-11-26T19:37:47.423Z"
+ "updatedAt": "2026-11-28T22:28:41.546Z"
 }

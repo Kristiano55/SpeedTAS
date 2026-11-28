@@ -1,0 +1,147 @@
+{
+ "videos": {
+  "2wgZuG6y0tc": {
+   "title": "🏆 SpeedTAS 26",
+   "published": "2026-11-13"
+  },
+  "7KFujPE90cM": {
+   "title": "🏆 SpeedTAS 25",
+   "published": "2026-10-26"
+  },
+  "9TKii1EC4EU": {
+   "title": "🏆 The First TM20 SpeedTAS",
+   "published": "2026-09-25"
+  },
+  "fYmbiSVQ9Ic": {
+   "title": "🏆 SpeedTAS 24",
+   "published": "2026-09-19"
+  },
+  "BhoWqFblx-U": {
+   "title": "🏆 SpeedTAS 23",
+   "published": "2026-09-11"
+  },
+  "VTyM41UfB84": {
+   "title": "🏆 SpeedTAS 22",
+   "published": "2026-09-06"
+  },
+  "D7YPtUUmIrM": {
+   "title": "🏆 SpeedTAS 21",
+   "published": "2026-08-02"
+  },
+  "2-WZtW2WF3E": {
+   "title": "🏆 SpeedTAS 20",
+   "published": "2026-07-26"
+  },
+  "qNVnfHL919Q": {
+   "title": "🏆 SpeedTAS 19",
+   "published": "2026-07-18"
+  },
+  "o746O2gwNy8": {
+   "title": "🏆 SpeedTAS 18",
+   "published": "2026-07-11"
+  },
+  "jmXDsLUVfKY": {
+   "title": "🏆 SpeedTAS 17 | Triple Crown",
+   "published": "2026-07-05"
+  },
+  "NlpGsjc-QkM": {
+   "title": "🏆 SpeedTAS 16 | A Step Ahead",
+   "published": "2026-06-22"
+  },
+  "r3ttLU5QwHc": {
+   "title": "🏆 SpeedTAS 15 | Long Time No See",
+   "published": "2026-06-14"
+  },
+  "cOT5hwAD6LI": {
+   "title": "🏆 SpeedTAS 14 | In Plain Sight",
+   "published": "2026-06-07"
+  },
+  "vRjO6zbJNtQ": {
+   "title": "🏆 SpeedTAS 12 | Redemption",
+   "published": "2026-05-24"
+  },
+  "dJW8nYnIENk": {
+   "title": "🏆 SpeedTAS 11 | Back To Back",
+   "published": null
+  },
+  "wO6L4mMy7Q8": {
+   "title": "🏆 SpeedTAS 10 | Challenger On The Rise",
+   "published": null
+  },
+  "vk71a0q58E4": {
+   "title": "🏆 SpeedTAS 9 | The Rookie Rises",
+   "published": null
+  },
+  "Yx9CDlnrXNE": {
+   "title": "🏆 SpeedTAS 8 | Gap Closed",
+   "published": null
+  },
+  "7RMSpmNWsFI": {
+   "title": "🏆 SpeedTAS 7 | Shrinking The Gap",
+   "published": null
+  },
+  "PqHhUXi4zck": {
+   "title": "🏆 SpeedTAS 6 | The End Of A Streak",
+   "published": null
+  },
+  "YfAUEv2O6hk": {
+   "title": "🏆 SpeedTAS 5 |  A Field Divided",
+   "published": null
+  },
+  "8ZLJv6bbJwY": {
+   "title": "🏆 SpeedTAS 4 | Total Domination",
+   "published": null
+  },
+  "0-rcwu1H1UM": {
+   "title": "🏆 SpeedTAS 3 | Raising The Bar",
+   "published": null
+  },
+  "n6FR9eNQVJ8": {
+   "title": "🏆 SpeedTAS 2 | Fierce Competition",
+   "published": null
+  },
+  "KYHUQDH8bnE": {
+   "title": "🏆 SpeedTAS 1  | A New Chapter Begins.",
+   "published": null
+  },
+  "uAk7jTJSqpE": {
+   "title": "🏆 SpeedTAS 27",
+   "published": "2026-11-27"
+  }
+ },
+ "manual": {},
+ "editions": {
+  "s2": {
+   "1": "KYHUQDH8bnE",
+   "2": "n6FR9eNQVJ8",
+   "3": "0-rcwu1H1UM",
+   "4": "8ZLJv6bbJwY",
+   "5": "YfAUEv2O6hk",
+   "6": "PqHhUXi4zck",
+   "7": "7RMSpmNWsFI",
+   "8": "Yx9CDlnrXNE",
+   "9": "vk71a0q58E4",
+   "10": "wO6L4mMy7Q8",
+   "11": "dJW8nYnIENk",
+   "12": "vRjO6zbJNtQ",
+   "14": "cOT5hwAD6LI",
+   "15": "r3ttLU5QwHc",
+   "16": "NlpGsjc-QkM",
+   "17": "jmXDsLUVfKY",
+   "18": "o746O2gwNy8",
+   "19": "qNVnfHL919Q",
+   "20": "2-WZtW2WF3E",
+   "21": "D7YPtUUmIrM",
+   "22": "VTyM41UfB84",
+   "23": "BhoWqFblx-U",
+   "24": "fYmbiSVQ9Ic",
+   "25": "7KFujPE90cM",
+   "26": "2wgZuG6y0tc",
+   "27": "uAk7jTJSqpE"
+  },
+  "tm20": {
+   "1": "9TKii1EC4EU"
+  }
+ },
+ "updatedAt": "2026-11-27T19:37:47.095Z"
+}

@@ -1928,7 +1928,10 @@
     "kristian55"
    ],
    "authorTime": 18250,
-   "wr": null,
+   "wr": {
+    "time": 22350,
+    "by": "eksiss"
+   },
    "thumb": true,
    "tas": null,
    "thumbFile": "data/thumbs/tmx-13798383.jpg"
@@ -2003,5 +2006,5 @@
    }
   }
  },
- "updatedAt": "2026-11-28T22:28:41.546Z"
+ "updatedAt": "2026-11-29T20:35:45.970Z"
 }

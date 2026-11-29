@@ -516,6 +516,10 @@
       .latest-map-figs { grid-column: 1 / -1; justify-content: space-between; gap: 12px; }
     }
     @media (prefers-reduced-motion: reduce) { .latest-map-img img { transition: none; } }
+    /* Home: the podium sits right under the edition heading, with its own label, so it shows without scrolling. */
+    .latest { padding-bottom: 22px; }
+    .latest .podium { margin: -10px 0 0; }
+    .podium-label { margin-bottom: -12px; }
     .latest-rest { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
     .latest-rest a, .latest-rest .more { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px 4px 8px; border: 1px solid var(--border); border-radius: 3px; background: var(--bg2); font-size: 13.5px; font-weight: 600; }
     .latest-rest .num { font-size: 11px; font-weight: 700; color: var(--dim); }
@@ -822,6 +826,7 @@
       th .full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } th .abbr { display: inline; }
       #leaderboardTable td:nth-child(3) { white-space: normal; }
       .latest, .race-podium { padding: 18px 14px 0; }
+      .latest { padding-bottom: 18px; }
       .latest-head h2 { font-size: 28px; }
       .pod.p1 .pod-block { height: 92px; font-size: 60px; }
       .pod.p2 .pod-block { height: 66px; font-size: 44px; }

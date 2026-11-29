@@ -241,22 +241,22 @@ Used by: Router & boot
 
 The standings table (sortable, Show all, CSV), the latest result card with its map, the countdown and live Saturday banner, and who can still win.
 
-- `assets/js/07-home.js` lines 1–406:
+- `assets/js/07-home.js` lines 1–409:
   - `renderHome` 3 — draws the home page
-  - `fillLatestMap` 201 — map strip on the latest result
-  - `sortBoard` 223
-  - `setupSortableTable` 239
-  - `exportLeaderboardCSV` 260
-  - `lisbonMoment` 273
-  - `nextEditionLisbon` 282
-  - `startCountdown` 298 — next edition countdown
-  - `tick` 300
-  - `titleRace` 325 — who can still win
-  - `titleRaceHTML` 335
-  - `todaysEdition` 361
-  - `liveState` 368
-  - `liveBannerHTML` 380
-  - `startLiveBanner` 387 — live Saturday banner
+  - `fillLatestMap` 204 — map strip on the latest result
+  - `sortBoard` 226
+  - `setupSortableTable` 242
+  - `exportLeaderboardCSV` 263
+  - `lisbonMoment` 276
+  - `nextEditionLisbon` 285
+  - `startCountdown` 301 — next edition countdown
+  - `tick` 303
+  - `titleRace` 328 — who can still win
+  - `titleRaceHTML` 338
+  - `todaysEdition` 364
+  - `liveState` 371
+  - `liveBannerHTML` 383
+  - `startLiveBanner` 390 — live Saturday banner
 
 Uses: Stats engine, Charts
 
@@ -311,17 +311,17 @@ Uses: Stats engine
 
 Player records, race records from times (closest win, biggest margin, tightest podium...) and the rivalry list.
 
-- `assets/js/09-records.js` lines 1–197:
+- `assets/js/09-records.js` lines 1–192:
   - `seasonSource` 2
   - `recordDefinitions` 4
   - `recordCard` 30
   - `recordSeasons` 50
   - `raceRecordCards` 54 — records from race times
-  - `renderRecords` 93 — record book
-  - `rivalryRows` 117
-  - `rivalryTier` 132
-  - `rivalryCard` 139
-  - `renderRivalries` 165 — rivalry list
+  - `renderRecords` 88 — record book
+  - `rivalryRows` 112
+  - `rivalryTier` 127
+  - `rivalryCard` 134
+  - `renderRivalries` 160 — rivalry list
 
 Uses: Stats engine, Race sources
 

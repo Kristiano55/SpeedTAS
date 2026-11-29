@@ -63,8 +63,10 @@
       const runnerUp = ranked[1];
       const gameName = GAME === 'tm20' ? 'Trackmania 2020' : 'Trackmania Nations Forever';
       const playerLink = n => `<a href="#/player/${sk}${enc(n)}">${E(n)}</a>`;
+      /* The champion banner above already names the season champion, so the side panel skips its own champion note then. */
+      const outcome = GAME === 'tmnf' ? seasonOutcome(homeKey, D) : null;
       const notes = [
-        leader ? `<div class="note"><div><div class="panel-label">${archive ? E(SEASON_INFO[ARCHIVE_DEFAULT].label) + ' champion' : seasonDone ? E(infoNow.label) + ' champion' : 'Championship leader'}</div><div class="note-title">${playerLink(leader.name)}</div></div><div class="note-fig">${leader.points} pts</div><div class="note-detail">${runnerUp ? (leader.points - runnerUp.points) + ' pt lead over ' + E(runnerUp.name) : 'No challenger yet'} · ${plural(leader.wins, 'win')}</div></div>` : '',
+        leader && !(outcome && outcome.champion) ? `<div class="note"><div><div class="panel-label">${archive ? E(SEASON_INFO[ARCHIVE_DEFAULT].label) + ' champion' : seasonDone ? E(infoNow.label) + ' champion' : 'Championship leader'}</div><div class="note-title">${playerLink(leader.name)}</div></div><div class="note-fig">${leader.points} pts</div><div class="note-detail">${runnerUp ? (leader.points - runnerUp.points) + ' pt lead over ' + E(runnerUp.name) : 'No challenger yet'} · ${plural(leader.wins, 'win')}</div></div>` : '',
         `<div class="note"><div><div class="panel-label">Closest battle</div><div class="note-title">${closestPair ? `<a href="#/versus/${homeKey}/${enc(closestPair[0].name)}/${enc(closestPair[1].name)}">${E(closestPair[0].name)} vs ${E(closestPair[1].name)}</a>` : 'Not yet'}</div></div><div class="note-fig">${closestPair ? closestGap + ' pt gap' : ''}</div><div class="note-detail">${closestPair ? 'P' + closestPair[0].rank + ' against P' + closestPair[1].rank + ' in the standings' : 'Needs two players on ' + CLOSEST_MIN_POINTS + '+ points'}</div></div>`,
         `<div class="note"><div><div class="panel-label">Biggest climber</div><div class="note-title">${climber ? playerLink(climber.name) : 'No movement yet'}</div></div><div class="note-fig up">${climber ? '▲ ' + climber.movement : ''}</div><div class="note-detail">${climber ? plural(climber.movement, 'place') + ' gained after Edition ' + E(latestEdition?.edition || '—') : 'Rank shifts appear after another edition'}</div></div>`,
         `<div class="note"><div><div class="panel-label">First-timers</div><div class="note-title">${debutants.length ? debutants.map(E).join(', ') : (latestEdition ? 'No debuts' : 'Not yet')}</div></div><div class="note-avs">${debutants.slice(0, 4).map(name => avatarHTML(name, 26)).join('')}</div><div class="note-detail">${debutants.length ? 'Welcome to the SpeedTAS grid' : (latestEdition ? 'Every racer in the latest edition had competed before' : 'New names show up here after each edition')}</div></div>`
@@ -82,7 +84,7 @@
       <h1>${E(S2L())} <em>${seasonDone ? 'final standings' : 'standings'}</em></h1>
       <p>${seasonDone ? `One hour to TAS a map, fastest run wins. ${E(info.label)} is complete: here's how all ${info.editions} editions finished.${bestOfNote ? ' ' + E(bestOfNote) : ''}` : `One hour to TAS a map, fastest run wins. Live championship standings, the latest result and every battle worth watching.${bestOfNote ? ' ' + E(bestOfNote) : ''}`}</p>`}
     </header>
-    ${GAME === 'tmnf' ? honorsHTML(homeKey, seasonOutcome(homeKey, D)) : ''}
+    ${outcome ? honorsHTML(homeKey, outcome) : ''}
 
     <div class="home-grid">
       <article class="panel latest" aria-label="Latest edition result">
@@ -90,9 +92,10 @@
           <div><div class="panel-label">${archive ? E(SEASON_INFO[ARCHIVE_DEFAULT].label) + ' finale' : 'Latest result'}</div><h2>${latestEdition ? 'Edition ' + E(latestEdition.edition) : (preSeason && info.start ? (startAnnounced(info) ? `${E(info.label)} starts ${E(fmtLisbonDay(info.start))}` : `${E(info.label)} coming soon`) : 'Waiting for the first result')}</h2>${preSeason && !archive ? `<p class="latest-sub">The opening edition's podium appears here right after the race.</p>` : ''}</div>
           ${latestEdition ? `<a class="btn" href="#/edition/${sk}${enc(latestEdition.edition)}">Full results →</a>` : ''}
         </div>
+        ${latestEdition && latestPodium.length ? `<div class="panel-label podium-label">Edition ${E(latestEdition.edition)} podium</div>` : ''}
+        ${podiumHTML(latestPodium, `#/player/${sk}`)}
         ${latestEntries.length > 3 ? `<ol class="latest-rest" aria-label="Other finishers">${latestEntries.filter(([, place]) => place > 3).slice(0, 7).map(([n, place]) => `<li><a href="#/player/${sk}${enc(n)}"><span class="num">P${place}</span>${E(n)}</a></li>`).join('')}${latestEntries.length > 10 ? `<li class="more">+${latestEntries.length - 10} more</li>` : ''}</ol>` : ''}
         ${latestEdition ? '<div class="latest-map" id="latestMap" hidden></div>' : ''}
-        ${podiumHTML(latestPodium, `#/player/${sk}`)}
       </article>
       <aside class="home-side">
         ${GAME === 'tm20' ? '' : preSeason && !startAnnounced(info) ? `<div class="panel next-up" aria-label="Next edition">

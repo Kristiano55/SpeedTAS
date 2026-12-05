@@ -111,6 +111,10 @@
   "xySbCZw3t2c": {
    "title": "🏆 SpeedTAS 28",
    "published": "2026-12-01"
+  },
+  "zEsVlwZ6hgI": {
+   "title": "🏆 SpeedTAS 29",
+   "published": "2026-12-05"
   }
  },
  "manual": {},
@@ -142,11 +146,12 @@
    "25": "7KFujPE90cM",
    "26": "2wgZuG6y0tc",
    "27": "uAk7jTJSqpE",
-   "28": "xySbCZw3t2c"
+   "28": "xySbCZw3t2c",
+   "29": "zEsVlwZ6hgI"
   },
   "tm20": {
    "1": "9TKii1EC4EU"
   }
  },
- "updatedAt": "2026-12-03T03:05:49.494Z"
+ "updatedAt": "2026-12-05T23:16:51.579Z"
 }

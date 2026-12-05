@@ -717,14 +717,14 @@
    "changed": "2026-11-28"
   },
   "share/p/s1/vertex": {
-   "hash": "6e4f79a5ef",
+   "hash": "14003fab93",
    "complete": true,
-   "changed": "2026-11-28"
+   "changed": "2026-12-05"
   },
   "share/p/s1/specular": {
-   "hash": "49de4a1caf",
+   "hash": "633fc39c68",
    "complete": true,
-   "changed": "2026-11-28"
+   "changed": "2026-12-05"
   },
   "share/p/s1/caleb": {
    "hash": "8713c670d8",
@@ -1117,9 +1117,9 @@
    "changed": "2026-11-28"
   },
   "share/e/s1/64": {
-   "hash": "1156900ad9",
+   "hash": "93a601f095",
    "complete": true,
-   "changed": "2026-11-28"
+   "changed": "2026-12-05"
   },
   "share/e/s1/65": {
    "hash": "a8841d75e7",

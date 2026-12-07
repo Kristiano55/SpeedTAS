@@ -289,7 +289,7 @@
     #nav a:hover { color: var(--text); }
     #nav a.active { color: var(--text); }
     #nav a.active::after { transform: scaleX(1); }
-    .search-wrap { position: relative; flex: 0 1 250px; min-width: 0; }
+    .search-wrap { position: relative; flex: 1 1 190px; max-width: 250px; min-width: 0; }
     .search-wrap svg { position: absolute; left: 11px; top: 50%; width: 15px; height: 15px; transform: translateY(-50%); color: var(--dim); pointer-events: none; }
     .search-wrap input { width: 100%; height: 38px; padding: 0 34px 0 33px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; outline: none; transition: border-color .15s, background .15s; }
     .search-wrap input::placeholder { color: var(--dim); }
@@ -305,6 +305,14 @@
     .icon-btn { display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg2); color: var(--muted); cursor: pointer; transition: color .15s, border-color .15s; }
     .icon-btn:hover { color: var(--accent); border-color: var(--border-strong); }
     .icon-btn svg { width: 17px; height: 17px; display: block; }
+    @media (max-width: 1440px) { /* tighter links so the header stays on one row at laptop widths */
+      #nav a { padding: 0 10px; }
+      #nav a::after { left: 10px; right: 10px; }
+    }
+    @media (max-width: 1365px) { /* room for the full placeholder */
+      .search-wrap kbd { display: none; }
+      .search-wrap input { padding-right: 10px; }
+    }
     @media (max-width: 1240px) {
       .site-header { padding-top: 9px; }
       .logo { order: 1; }

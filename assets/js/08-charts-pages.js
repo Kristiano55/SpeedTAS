@@ -151,7 +151,7 @@
         <h1>${E(profileName)}</h1>
         <div class="rank-tag"><span class="pos">P${p.rank ?? '—'}</span><span>${E(rankLabel)} standings</span>${seasonKey === curKey() && p.movement ? moveIcon(p.movement) : ''}</div>
       </div>
-      <div class="profile-actions">${profileTabs(seasonKey)}<span class="profile-buttons">${profileHonor ? `<span class="honor-tag honor-${profileHonor}">${profileHonor === 'champion' ? '🏆 Champion' : '🥈 Runner-up'}</span>` : ''}${compare}<button type="button" class="btn" id="copyLink" title="Link with a preview for Discord">Copy link</button><button type="button" class="btn" id="shareCard">${profileHonor === 'champion' ? 'Share champion card' : profileHonor === 'runner' ? 'Share runner-up card' : 'Share season card'}</button></span></div>
+      <div class="profile-actions">${profileTabs(seasonKey)}<span class="profile-buttons">${profileHonor ? `<span class="honor-tag honor-${profileHonor}">${profileHonor === 'champion' ? HONOR_SVG.champion + 'Champion' : HONOR_SVG.runner + 'Runner-up'}</span>` : ''}${compare}<button type="button" class="btn" id="copyLink" title="Link with a preview for Discord">Copy link</button><button type="button" class="btn" id="shareCard">${profileHonor === 'champion' ? 'Share champion card' : profileHonor === 'runner' ? 'Share runner-up card' : 'Share season card'}</button></span></div>
     </div>
     <div class="key-stats">${stat(p.droppedPoints && SEASON_INFO[seasonKey] ? `Points <span class="dim-note">best ${SEASON_INFO[seasonKey].bestOf}</span>` : 'Points', p.droppedPoints ? `${p.points}<small class="scored-note">${p.scored} scored</small>` : p.points)}${stat('Wins', p.wins)}${stat('Podiums', p.podiums)}${stat('Editions', p.played)}</div>
     <div class="stat-grid">

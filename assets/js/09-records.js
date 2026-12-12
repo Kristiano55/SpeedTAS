@@ -37,12 +37,12 @@
       const parts = String(record.value(p)).match(/^(\S+)\s*(.*)$/);
       const value = `<div class="record-value">${E(parts[1])}${parts[2] ? `<small>${E(parts[2])}</small>` : ''}</div>`;
       if (holders.length === 1) {
-        return `<a class="record-card" href="#/player/${enc(p.name)}">${head}${value}<div class="record-holder">${avatarHTML(p.name, 30)} <span>${E(p.name)}</span></div><div class="record-note">${E(record.note)}</div></a>`;
+        return `<a class="record-card" data-field="${E(record.field)}" href="#/player/${enc(p.name)}">${head}${value}<div class="record-holder">${avatarHTML(p.name, 30)} <span>${E(p.name)}</span></div><div class="record-note">${E(record.note)}</div></a>`;
       }
       const MAX = 6;
       const chips = holders.slice(0, MAX).map(h => `<a class="record-chip" href="#/player/${enc(h.name)}">${avatarHTML(h.name, 24)}<span>${E(h.name)}</span></a>`).join('');
       const more = holders.length > MAX ? `<span class="record-chip more">+${holders.length - MAX} more</span>` : '';
-      return `<div class="record-card shared">${head}${value}<div class="record-shared">Shared by ${holders.length} players</div><div class="record-holders">${chips}${more}</div><div class="record-note">${E(record.note)}</div></div>`;
+      return `<div class="record-card shared" data-field="${E(record.field)}">${head}${value}<div class="record-shared">Shared by ${holders.length} players</div><div class="record-holders">${chips}${more}</div><div class="record-note">${E(record.note)}</div></div>`;
     }
 
     /* ---------- Race records: single editions, from the times (TAS Exchange + posted results) ---------- */

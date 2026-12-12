@@ -120,13 +120,13 @@
       // achievements
       Object.values(players).forEach(p => {
         const badges = [];
-        if (p.wins >= 1) badges.push({icon: '🏆', label: 'Winner'});
-        if (p.wins >= 3) badges.push({icon: '🥇', label: 'Multi Winner'});
-        if (p.maxPodiumStreak >= 5) badges.push({icon: '🔥', label: '5 Podium Streak'});
-        if (p.rank && p.rank <= 3) badges.push({icon: '⭐', label: 'Top 3 Leaderboard'});
-        if (p.played >= 10) badges.push({icon: '🎯', label: '10 Editions Played'});
-        if (p.points >= 100) badges.push({icon: '💯', label: '100 Points'});
-        if (GAME === 'tm20' && p.top10 >= 10) badges.push({icon: '🔟', label: '10 Top-10 Finishes'});
+        if (p.wins >= 1) badges.push({label: 'Winner'});
+        if (p.wins >= 3) badges.push({label: 'Multi Winner'});
+        if (p.maxPodiumStreak >= 5) badges.push({label: '5 Podium Streak'});
+        if (p.rank && p.rank <= 3) badges.push({label: 'Top 3 Leaderboard'});
+        if (p.played >= 10) badges.push({label: '10 Editions Played'});
+        if (p.points >= 100) badges.push({label: '100 Points'});
+        if (GAME === 'tm20' && p.top10 >= 10) badges.push({label: '10 Top-10 Finishes'});
         p.badges = badges;
       });
 

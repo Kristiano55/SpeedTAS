@@ -29,7 +29,7 @@
     function honorsHTML(seasonKey, outcome) {
       if (!outcome) return '';
       const E = escapeHtml, label = E(labelFor(seasonKey));
-      const one = (kind, name) => name ? `<div class="honor honor-${kind}"><span class="honor-icon" aria-hidden="true">${kind === 'champion' ? '🏆' : '🥈'}</span>
+      const one = (kind, name) => name ? `<div class="honor honor-${kind}"><span class="honor-icon" aria-hidden="true">${HONOR_SVG[kind === 'champion' ? 'champion' : 'runner']}</span>
         <div><div class="panel-label">${label} ${kind === 'champion' ? 'champion' : 'runner-up'}${outcome.final ? '' : ' · decided'}</div><a href="#/player/${seasonKey}/${enc(name)}"><b>${E(name)}</b></a></div>
         <button type="button" class="btn" data-honor-card="${E(name)}">${kind === 'champion' ? 'Champion' : 'Runner-up'} card</button></div>` : '';
       return `<div class="honors">${one('champion', outcome.champion)}${one('runner', outcome.runnerUp)}</div>`;

@@ -344,7 +344,7 @@
       return `<section>
       <div class="head-row"><h2 class="section-title">Who can still win</h2><span class="head-note">${plural(race.left, 'edition')} left · max possible = winning every remaining edition${info.bestOf ? ` (best ${info.bestOf} of ${info.editions} count)` : ''}</span></div>
       <div class="panel title-calc">
-        ${race.clinched ? `<p class="tr-clinched">🏆 <b>${E(race.leader.name)}</b> has clinched the title: nobody can reach ${race.leader.points} points any more.</p>` : ''}
+        ${race.clinched ? `<p class="tr-clinched">${HONOR_SVG.champion}<b>${E(race.leader.name)}</b> has clinched the title: nobody can reach ${race.leader.points} points any more.</p>` : ''}
         <ol class="tr-list">${shown.map(r => `<li>
           <a href="#/player/${sk}${enc(r.p.name)}" class="tr-name">${avatarHTML(r.p.name, 26)}<b>${E(r.p.name)}</b></a>
           <div class="tr-bar" title="${r.p.points} points now, ${r.max} at most"><span class="now" style="width:${(r.p.points / top * 100).toFixed(1)}%"></span><span class="max" style="width:${(r.max / top * 100).toFixed(1)}%"></span></div>

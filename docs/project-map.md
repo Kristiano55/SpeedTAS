@@ -163,11 +163,11 @@ Discord profile pictures: from the saved file, then the Worker in batches with r
   - `resizeImageToDataURL` 203
   - `promptAvatarUpload` 223
   - `removeAvatarClicked` 238
-- `assets/js/06-view-helpers.js` lines 27–124:
-  - `closeAvatarModal` 32
-  - `openAvatarModal` 36
-  - `tryFetchById` 81
-  - `tryUseUrl` 100
+- `assets/js/06-view-helpers.js` lines 32–129:
+  - `closeAvatarModal` 37
+  - `openAvatarModal` 41
+  - `tryFetchById` 86
+  - `tryUseUrl` 105
 
 Uses: Data files, Outside services
 
@@ -187,20 +187,20 @@ Used by: Pages, Home & standings, Players & profiles, Head-to-head, Records & ri
 
 Small reusable pieces of HTML: form chips, podiums, season pickers, avatar circles, colours per name, medal and movement icons, local time, themes and the game switch.
 
-- `assets/js/06-view-helpers.js` lines 1–26:
-  - `seasonSeg` 4
-  - `seasonError` 7
-  - `formChip` 11 — coloured placement chip
-  - `podiumHTML` 17 — three-step podium
-- `assets/js/06-view-helpers.js` lines 125–187:
-  - `colorForName` 127 — stable colour per player
-  - `initials` 132
-  - `avatarHTML` 135 — avatar circle (photo or initials)
-  - `swapInAvatars` 146
-  - `handleAvatarError` 158
-  - `avatarEditableHTML` 171
-  - `medalFor` 178
-  - `moveIcon` 182
+- `assets/js/06-view-helpers.js` lines 1–31:
+  - `seasonSeg` 9
+  - `seasonError` 12
+  - `formChip` 16 — coloured placement chip
+  - `podiumHTML` 22 — three-step podium
+- `assets/js/06-view-helpers.js` lines 130–192:
+  - `colorForName` 132 — stable colour per player
+  - `initials` 137
+  - `avatarHTML` 140 — avatar circle (photo or initials)
+  - `swapInAvatars` 151
+  - `handleAvatarError` 163
+  - `avatarEditableHTML` 176
+  - `medalFor` 183
+  - `moveIcon` 187
 - `assets/js/04-season-data.js` lines 136–183:
   - `yourTime` 138
   - `setSeasonTheme` 151 — season accent colour

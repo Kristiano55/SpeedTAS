@@ -282,7 +282,7 @@
         <div class="history-item${events ? ' has-event' : ''}">
           <a class="history-link" href="#/edition/${seasonKey}/${enc(ed.edition)}" aria-label="${E(label)}">
             <div class="history-card">
-              <div class="history-top"><div class="history-edition"><small>#</small>${E(ed.edition)}</div><span class="history-tag ${i === 0 ? 'live' : ''}">${i === 0 ? 'Latest · ' : ''}${racers}</span></div>
+              <div class="history-top"><div class="history-edition"><small>#</small>${E(ed.edition)}</div><span class="history-tag ${i === 0 ? 'live' : ''}">${i === 0 ? `Latest<span class="tag-count"> · ${racers}</span>` : racers}</span></div>
               <div class="history-winner">${winner ? avatarHTML(winner[0], 36) : ''}<div style="min-width:0"><div class="history-winner-label">Winner</div><div class="history-winner-name">${winner ? E(winner[0]) : 'Result pending'}</div></div></div>
               <div class="history-foot"><span class="also">${others.map(([n]) => avatarHTML(n, 22)).join('')}${others.length ? `<span class="also-names">${others.map(([n, place]) => `${ord[place]} ${E(n)}`).join(' · ')}</span>` : ''}</span></div>
             </div>

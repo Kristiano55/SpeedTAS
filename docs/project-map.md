@@ -184,7 +184,7 @@ Used by: Pages, Home & standings, Players & profiles, Head-to-head, Records & ri
 
 #### View helpers
 
-Small reusable pieces of HTML: form chips, podiums, season pickers, avatar circles, colours per name, medal and movement icons, local time, themes and the game switch.
+Small reusable pieces of HTML: form chips, podiums, season pickers, pop-ups (openModal: native <dialog>), avatar circles, colours per name, medal and movement icons, local time, themes and the game switch.
 
 - `assets/js/06-view-helpers.js` lines 1–62:
   - `seasonSeg` 9
@@ -214,9 +214,9 @@ Used by: Pages
 
 #### Router & boot
 
-Reads the #/ address and draws the right page, runs the phone menu, start-up, search, refresh, the status banner, manual import and the tab title.
+Reads the #/ address and draws the right page (or "Page not found"), runs the phone menu, start-up, search, refresh, the status banner, manual import, the tab title and the focus move to each new page's heading.
 
-Good to know: Routes: home, players, player, history, edition, maps, records, rivalries, versus, videos, and #/tm20 for the TM2020 side.
+Good to know: Routes: home, players, player, history, edition, maps, records, rivalries, versus, videos, and #/tm20 for the TM2020 side. Each render gets a number (newRender / renderTicket in 01-config.js): async page writes check live() first.
 
 - `assets/js/11-router.js` lines 1–104:
   - `currentRoute` 2 — reads the #/ address

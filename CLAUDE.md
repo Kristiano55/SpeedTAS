@@ -28,6 +28,8 @@ Kristiano55/SpeedTAS-Testing is the old test copy, push to both until Kristiano 
 - When done and `npm run check` passes: commit and push straight to `main` (Kristiano's standing instruction),
   then say what changed and what was tested. End commit messages with the Co-Authored-By line.
 - New function in a new file or section? Add it to `scripts/project-map.json`, or the map check fails.
+- A page that writes into `main` after an async load takes `const live = renderTicket()` first and checks `live()`
+  before writing, so a slow load never paints over the page the visitor moved on to. Pop-ups use `openModal()`.
 
 ## Facts that are easy to get wrong
 - TAS Exchange numbers TMNF and TM2020 replays separately; its replayData API only knows TMNF. TM2020 inputs come

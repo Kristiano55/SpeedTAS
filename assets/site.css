@@ -885,6 +885,7 @@
       .history-foot { padding-top: 8px; font-size: 11.5px; flex-wrap: wrap; }
       .history-foot .also > span { display: none; }
       .history-item > .history-event { right: 12px; bottom: 10px; }
+      .history-tag .tag-count { display: none; } /* phones: "Latest" alone fits on one line; the link name has the count */
       .history-item.has-event .history-foot { padding-right: 0; min-height: 30px; justify-content: flex-start; }
       .rv-card.featured { padding: 18px 16px 14px; }
       .featured .rv-score { font-size: 42px; }

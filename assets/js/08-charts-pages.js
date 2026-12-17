@@ -138,7 +138,10 @@
         history = found.flatMap(x => x.player.history.map(h => ({...h, edition: `${SEASON_INFO[x.key].short} · ${h.edition}`, season: x.key, raw: h.edition, who: x.player.name})));
         const sumOf = f => found.reduce((a, x) => a + (x.player[f] || 0), 0), maxOf = f => Math.max(...found.map(x => x.player[f] || 0));
         const points = sumOf('points'), played = history.length, wins = sumOf('wins'), podiums = sumOf('podiums');
-        const placements = history.map(h => h.placement), allRows = comparisonRows(...per.map(x => x.computed.ranked)), own = allRows.find(r => r.key === playerKey(latest.name));
+        /* comparisonRows may file a one-letter rename under the earlier spelling's key, so find the row by the
+           season entries it holds (the same matching that built it), not by this spelling's key. */
+        const names = new Set(found.map(x => x.player.name));
+        const placements = history.map(h => h.placement), allRows = comparisonRows(...per.map(x => x.computed.ranked)), own = allRows.find(r => r.seasons.some(s => s && names.has(s.name)));
         p = {name: latest.name, points, played, wins, podiums, placements, best: Math.min(...placements), worst: Math.max(...placements), avgPlacement: placements.reduce((a, b) => a + b, 0) / played, winRate: wins / played, podiumRate: podiums / played, avgPoints: points / played, maxWinStreak: maxOf('maxWinStreak'), maxPodiumStreak: maxOf('maxPodiumStreak'), rank: own ? allRows.indexOf(own) + 1 : null, badges: []};
         profileName = p.name; rankLabel = 'All-time'; seasonLabel = 'All-time';
       } else {
@@ -165,7 +168,7 @@
         <h1>${E(profileName)}</h1>
         <div class="rank-tag"><span class="pos">P${p.rank ?? '—'}</span><span>${E(rankLabel)} standings</span>${seasonKey === curKey() && p.movement ? moveIcon(p.movement) : ''}</div>
       </div>
-      <div class="profile-actions">${profileTabs(seasonKey)}<span class="profile-buttons">${profileHonor ? `<span class="honor-tag honor-${profileHonor}">${profileHonor === 'champion' ? HONOR_SVG.champion + 'Champion' : HONOR_SVG.runner + 'Runner-up'}</span>` : ''}${compare}<button type="button" class="btn" id="copyLink" title="Link with a preview for Discord">Copy link</button><button type="button" class="btn" id="shareCard">${profileHonor === 'champion' ? 'Share champion card' : profileHonor === 'runner' ? 'Share runner-up card' : 'Share season card'}</button></span></div>
+      <div class="profile-actions">${profileTabs(seasonKey)}<span class="profile-buttons">${profileHonor ? `<span class="honor-tag honor-${profileHonor}">${profileHonor === 'champion' ? HONOR_SVG.champion + 'Champion' : HONOR_SVG.runner + 'Runner-up'}</span>` : ''}${compare}<button type="button" class="btn" id="copyLink" title="Link with a preview for Discord">Copy link</button><button type="button" class="btn" id="shareCard">${profileHonor === 'champion' ? 'Champion card' : profileHonor === 'runner' ? 'Runner-up card' : 'Season card'}</button></span></div>
     </div>
     <div class="key-stats">${stat(p.droppedPoints && SEASON_INFO[seasonKey] ? `Points <span class="dim-note">best ${SEASON_INFO[seasonKey].bestOf}</span>` : 'Points', p.droppedPoints ? `${p.points}<small class="scored-note">${p.scored} scored</small>` : p.points)}${stat('Wins', p.wins)}${stat('Podiums', p.podiums)}${stat('Editions', p.played)}</div>
     <div class="stat-grid">
@@ -176,6 +179,7 @@
     <section>
       <div class="head-row"><h2 class="section-title">Results strip</h2><span class="head-note">Every finish, oldest to newest</span></div>
       <div class="strip">${history.map(h => formChip(h.placement, 'Edition ' + h.edition + ': P' + h.placement + ' · ' + h.points + ' pts' + (h.dropped ? ' (dropped)' : ''), `#/edition/${h.season}/${enc(h.raw)}`, h.dropped)).join('')}</div>
+      ${(() => {const d = history.find(h => h.dropped); return d && SEASON_INFO[d.season] && SEASON_INFO[d.season].bestOf ? `<p class="strip-foot"><span class="fc dropped" aria-hidden="true">5</span>Struck through: a dropped result. Only the best ${SEASON_INFO[d.season].bestOf} count towards the ${E(SEASON_INFO[d.season].label)} championship.</p>` : '';})()}
     </section>
     <section>
       <h2 class="section-title">Performance</h2>
@@ -199,7 +203,14 @@
         whenChart(() => {if (canvas && document.body.contains(canvas)) renderPlayerProfileEnhanced(decoded, seasonKey, seasonData);});
         return;
       }
-      const labels = history.map(h => h.edition), placements = history.map(h => h.placement), cumulative = []; let running = 0; history.forEach(h => {running += h.points; cumulative.push(running);});
+      /* Cumulative points as the standings counted them: in a best-of season only the best N results so far count,
+         so the line ends on the player's points total, not on every point scored (dropped results left out). */
+      const labels = history.map(h => h.edition), placements = history.map(h => h.placement), perSeason = {};
+      const bestOfFor = key => GAME === 'tmnf' && SEASON_INFO[key] ? SEASON_INFO[key].bestOf : null;
+      const cumulative = history.map(h => {
+        (perSeason[h.season] = perSeason[h.season] || []).push(h.points);
+        return Object.entries(perSeason).reduce((sum, [key, pts]) => sum + [...pts].sort((a, b) => b - a).slice(0, bestOfFor(key) || pts.length).reduce((a, b) => a + b, 0), 0);
+      });
       const color = accentHex();
       const medalColor = pl => pl === 1 ? cssVar('--gold', '#ffcf3f') : pl === 2 ? cssVar('--silver', '#c9ccd6') : pl === 3 ? cssVar('--bronze', '#d98a4a') : color;
       const placeOpts = chartOptions();
@@ -219,11 +230,11 @@
       const done = seasonKey !== curKey() || (total && !left), items = [];
       if (above) {
         const gap = above.points - p.points;
-        items.push(item(done ? `Finished behind (P${at})` : `Chasing P${at}`, link(above), gap ? (done ? `${plural(gap, 'point')} short` : `${plural(gap, 'point')} to catch up${left ? ` · ${plural(left, 'edition')} left` : ''}`) : 'Level on points, behind on the tie-break', gap ? `−${gap}` : '='));
+        items.push(item(done ? `Finished behind P${at}` : `Chasing P${at}`, link(above), gap ? (done ? `${plural(gap, 'point')} short` : `${plural(gap, 'point')} to catch up${left ? ` · ${plural(left, 'edition')} left` : ''}`) : 'Level on points, behind on the tie-break', gap ? `−${gap}` : '='));
       }
       if (below) {
         const gap = p.points - below.points;
-        items.push(item(done ? `Finished ahead of (P${at + 2})` : `Ahead of P${at + 2}`, link(below), gap ? (done ? `${plural(gap, 'point')} clear` : `${plural(gap, 'point')} of breathing room`) : 'Level on points, ahead on the tie-break', gap ? `+${gap}` : '='));
+        items.push(item(done ? `Finished ahead of P${at + 2}` : `Ahead of P${at + 2}`, link(below), gap ? (done ? `${plural(gap, 'point')} clear` : `${plural(gap, 'point')} of breathing room`) : 'Level on points, ahead on the tie-break', gap ? `+${gap}` : '='));
       }
       if (data.bestOf) {
         const counted = p.history.filter(h => !h.dropped), slotsLeft = data.bestOf - counted.length;
@@ -263,14 +274,21 @@
         const entries = Object.entries(ed.results).sort((a, b) => a[1] - b[1]);
         const winner = entries.find(e => e[1] === 1);
         const others = entries.filter(([, place]) => place === 2 || place === 3);
+        const ord = {2: '2nd', 3: '3rd'}, racers = plural(entries.length, 'racer');
+        /* The whole card is one link; its name reads the podium out in full (the visible card shows initials on phones). */
+        const label = `Edition ${ed.edition}${i === 0 ? ' (latest)' : ''}: ${winner ? 'won by ' + winner[0] : 'result pending'}${others.length ? ', ' + others.map(([n, place]) => `${ord[place]} ${n}`).join(', ') : ''}. ${racers}.`;
+        const events = hasEvents(seasonKey);
         return `
-        <a href="#/edition/${seasonKey}/${enc(ed.edition)}">
-          <div class="history-card">
-            <div class="history-top"><div class="history-edition"><small>#</small>${E(ed.edition)}</div><span class="history-tag ${i === 0 ? 'live' : ''}">${i === 0 ? 'Latest' : plural(entries.length, 'racer')}</span></div>
-            <div class="history-winner">${winner ? avatarHTML(winner[0], 36) : ''}<div style="min-width:0"><div class="history-winner-label">Winner</div><div class="history-winner-name">${winner ? E(winner[0]) : 'Result pending'}</div></div></div>
-            <div class="history-foot"><span class="also">${others.length ? others.map(([n]) => avatarHTML(n, 22)).join('') + '<span>completed the podium</span>' : plural(entries.length, 'racer')}</span>${hasEvents(seasonKey) ? `<span class="history-event" data-edition="${E(ed.edition)}" data-event-key="${eventKeyFor(seasonKey)}"></span>` : ''}</div>
-          </div>
-        </a>`;
+        <div class="history-item${events ? ' has-event' : ''}">
+          <a class="history-link" href="#/edition/${seasonKey}/${enc(ed.edition)}" aria-label="${E(label)}">
+            <div class="history-card">
+              <div class="history-top"><div class="history-edition"><small>#</small>${E(ed.edition)}</div><span class="history-tag ${i === 0 ? 'live' : ''}">${i === 0 ? 'Latest · ' : ''}${racers}</span></div>
+              <div class="history-winner">${winner ? avatarHTML(winner[0], 36) : ''}<div style="min-width:0"><div class="history-winner-label">Winner</div><div class="history-winner-name">${winner ? E(winner[0]) : 'Result pending'}</div></div></div>
+              <div class="history-foot"><span class="also">${others.map(([n]) => avatarHTML(n, 22)).join('')}${others.length ? `<span class="also-names">${others.map(([n, place]) => `${ord[place]} ${E(n)}`).join(' · ')}</span>` : ''}</span></div>
+            </div>
+          </a>
+          ${events ? `<span class="history-event" data-edition="${E(ed.edition)}" data-event-key="${eventKeyFor(seasonKey)}"></span>` : ''}
+        </div>`;
       }).join('')}
     </div>`;
         main.querySelectorAll('[data-history-season]').forEach(btn => btn.addEventListener('click', () => goSeason('/history/' + btn.dataset.historySeason)));
@@ -307,8 +325,10 @@
         ${next ? `<a class="btn" href="#/edition/${seasonKey}/${enc(next.edition)}" aria-label="Next edition, ${E(next.edition)}">#${E(next.edition)} →</a>` : ''}
         ${hasEvents(seasonKey) ? `<a class="btn" id="eventLink" data-edition="${E(ed.edition)}" target="_blank" rel="noopener" style="display:none">TAS Exchange ↗</a>` : ''}
         <button type="button" class="btn" id="copyLink" title="Link with a preview for Discord">Copy link</button>
-        <button type="button" class="btn" id="resultsPost" title="Results message to paste into Discord">Results post</button>
         <a class="btn" href="#/history">All editions</a>
+        <details class="org-tools"><summary class="btn">Organiser tools</summary><div class="org-menu">
+          <button type="button" class="btn" id="resultsPost" title="Results message to paste into Discord">Results post</button>
+        </div></details>
       </div>
     </div>
     <div class="panel race-podium">${podiumHTML(entries, `#/player/${seasonKey}/`)}</div>
@@ -347,12 +367,16 @@
       const photo = getAvatarOverride(name);
       /* color = side colour (A/B) used for the ring; initials keep the player's own colour. */
       const ring = `box-shadow:0 0 0 3px var(--card),0 0 0 5px ${color};`;
-      if (photo) return `<img src="${escapeHtml(photo)}" alt="${escapeHtml(name)}" class="h2h-avatar-big" style="object-fit:cover;${ring}">`;
-      return `<div class="h2h-avatar-big" style="background:${colorForName(name)};${ring}">${escapeHtml(initials(name))}</div>`;
+      const initialsHTML = `<div class="h2h-avatar-big" style="background:${colorForName(name)};${ring}" aria-hidden="true">${escapeHtml(initials(name))}</div>`;
+      /* A picture that no longer loads becomes the initials circle, as everywhere else. */
+      if (photo) return `<img src="${escapeHtml(photo)}" alt="" class="h2h-avatar-big" style="object-fit:cover;${ring}" data-fallback="${escapeHtml(initialsHTML)}" onerror="this.outerHTML=this.dataset.fallback">`;
+      return initialsHTML;
     }
 
     /* Every TMNF season as one dataset. seasons = [[key, data], ...] oldest first (see loadAllTmnfSeasons).
-       Editions are labelled "S1 · 12"; the newest spelling of a player's name wins. Every result counts here. */
+       Editions are labelled "S1 · 12"; the newest spelling of a player's name wins. Points follow each season's own
+       rule, like the all-seasons directory: results a best-of season drops are listed in `dropped` (computeAll
+       leaves them out of the points). Display only: the stored data is untouched. */
     function combinedSeasonData(seasons) {
       const list = seasons.filter(([, data]) => data);
       const preferred = {}, players = [];
@@ -363,13 +387,20 @@
         Object.entries(ed.results).forEach(([name, place]) => {results[preferred[playerKey(name)]] = place;});
         return {edition: `${prefix} ${ed.edition}`, results};
       });
-      return {players, editions: list.flatMap(([key, data]) => convert(data, `${SEASON_INFO[key].short} ·`))};
+      const dropped = new Set();
+      list.forEach(([key, data]) => {
+        if (!data.bestOf) return;
+        Object.values(computeAll(data).players).forEach(p => p.history.forEach(h => {
+          if (h.dropped) dropped.add(`${SEASON_INFO[key].short} · ${h.edition}\u0000${preferred[playerKey(p.name)]}`);
+        }));
+      });
+      return {players, editions: list.flatMap(([key, data]) => convert(data, `${SEASON_INFO[key].short} ·`)), dropped};
     }
 
     function renderVersus(p1name, p2name, seasonKey = viewKey(), suppliedData = null) {
       setSeasonTheme(seasonKey);
       if (seasonKey !== curKey() && !suppliedData) {
-        main.innerHTML = `<div class="loader"><div class="spinner"></div> Loading ${escapeHtml(labelFor(seasonKey))} Head-to-Head…</div>`;
+        main.innerHTML = `<div class="loader"><div class="spinner"></div> Loading ${escapeHtml(labelFor(seasonKey))} Head2Head…</div>`;
         const live = renderTicket();
         loadSeasonData(seasonKey).then(data => {if (live()) renderVersus(p1name, p2name, seasonKey, data);}).catch(err => {if (!live()) return; main.innerHTML = `<div class="panel"><h2 class="section-title">${escapeHtml(labelFor(seasonKey))} unavailable</h2><p style="color:var(--muted)">${escapeHtml(err.message)}</p></div>`;});
         return;
@@ -389,6 +420,7 @@
       }
       const a = p1name || names[0];
       const b = p2name || names[1] || names[0];
+      const profileSeason = seasonKey === 'both' ? 'all' : seasonKey; // player links open the season being compared
 
       main.innerHTML = `
     <header class="page-head"><div class="kicker">Player A against Player B</div><h1>Head<em>2</em>Head</h1><p>Pick two racers and compare their shared editions, form and results.</p></header>
@@ -453,25 +485,25 @@
           const other = pb.history.find(h2 => h2.edition === h.edition);
           const result = h.placement < other.placement ? 'A' : h.placement > other.placement ? 'B' : 'T';
           return {edition: h.edition, a: h.placement, b: other.placement, result};
-        }).sort((x, y) => Number(y.edition) - Number(x.edition)).slice(0, 8);
+        }).reverse().slice(0, 8); // the data's own order (oldest first, "S2 · 100" and all), newest first
         const avgA = commonEditions.length ? commonEditions.reduce((sum, h) => sum + h.placement, 0) / commonEditions.length : null;
         const avgB = commonEditions.length ? commonEditions.reduce((sum, h) => sum + (pb.history.find(h2 => h2.edition === h.edition)?.placement || 0), 0) / commonEditions.length : null;
         const avgGap = commonEditions.length ? (commonEditions.reduce((sum, h) => sum + Math.abs(h.placement - (pb.history.find(h2 => h2.edition === h.edition)?.placement || h.placement)), 0) / commonEditions.length).toFixed(1) : '—';
 
         const rows = [
-          statRow('Current Rank', pa.rank ?? null, pb.rank ?? null, pa.rank ? ('#' + pa.rank) : '—', pb.rank ? ('#' + pb.rank) : '—', false),
-          statRow('Head-to-Head Wins', aH2H, bH2H, aH2H, bH2H, true),
-          statRow('Total Points', pa.points, pb.points, pa.points, pb.points, true),
-          statRow('Avg Points / Edition', pa.avgPoints, pb.avgPoints, fmtNum(pa.avgPoints, 2), fmtNum(pb.avgPoints, 2), true),
+          statRow('Current rank', pa.rank ?? null, pb.rank ?? null, pa.rank ? ('#' + pa.rank) : '—', pb.rank ? ('#' + pb.rank) : '—', false),
+          statRow('Head2Head wins', aH2H, bH2H, aH2H, bH2H, true),
+          statRow('Total points', pa.points, pb.points, pa.points, pb.points, true),
+          statRow('Avg points / edition', pa.avgPoints, pb.avgPoints, fmtNum(pa.avgPoints, 2), fmtNum(pb.avgPoints, 2), true),
           statRow('Wins', pa.wins, pb.wins, pa.wins, pb.wins, true),
           statRow('Podiums', pa.podiums, pb.podiums, pa.podiums, pb.podiums, true),
-          statRow('Win Rate', pa.winRate, pb.winRate, fmtPct(pa.winRate), fmtPct(pb.winRate), true),
-          statRow('Podium Rate', pa.podiumRate, pb.podiumRate, fmtPct(pa.podiumRate), fmtPct(pb.podiumRate), true),
-          statRow('Avg Placement', pa.avgPlacement, pb.avgPlacement, fmtNum(pa.avgPlacement, 2), fmtNum(pb.avgPlacement, 2), false),
-          statRow('Best Placement', pa.best, pb.best, pa.best ?? '—', pb.best ?? '—', false),
-          statRow('Longest Win Streak', pa.maxWinStreak, pb.maxWinStreak, pa.maxWinStreak, pb.maxWinStreak, true),
-          statRow('Longest Podium Streak', pa.maxPodiumStreak, pb.maxPodiumStreak, pa.maxPodiumStreak, pb.maxPodiumStreak, true),
-          statRow('Editions Played', pa.played, pb.played, pa.played, pb.played, true),
+          statRow('Win rate', pa.winRate, pb.winRate, fmtPct(pa.winRate), fmtPct(pb.winRate), true),
+          statRow('Podium rate', pa.podiumRate, pb.podiumRate, fmtPct(pa.podiumRate), fmtPct(pb.podiumRate), true),
+          statRow('Avg placement', pa.avgPlacement, pb.avgPlacement, fmtNum(pa.avgPlacement, 2), fmtNum(pb.avgPlacement, 2), false),
+          statRow('Best placement', pa.best, pb.best, pa.best ?? '—', pb.best ?? '—', false),
+          statRow('Longest win streak', pa.maxWinStreak, pb.maxWinStreak, pa.maxWinStreak, pb.maxWinStreak, true),
+          statRow('Longest podium streak', pa.maxPodiumStreak, pb.maxPodiumStreak, pa.maxPodiumStreak, pb.maxPodiumStreak, true),
+          statRow('Editions played', pa.played, pb.played, pa.played, pb.played, true),
         ];
         const catA = rows.filter(r => r.winner === 'a').length, catB = rows.filter(r => r.winner === 'b').length, catEven = rows.filter(r => r.winner === 'even').length;
         const rowsHTML = rows.map(r => r.html).join('');
@@ -481,11 +513,11 @@
         document.getElementById('versusResult').innerHTML = `
       <div class="panel matchup-board">
         <div class="fighter-stage">
-          <div class="fighter side-a">${h2hAvatarHTML(pa.name, colorA)}<div><div class="fighter-tag">Player A</div><div class="fighter-name"><a href="#/player/${encodeURIComponent(pa.name)}">${nA}</a></div><div class="fighter-sub">P${pa.rank ?? '—'} · ${pa.points} pts</div></div></div>
-          <div class="match-score"><div class="score"><span class="a">${aH2H}</span><span class="sep">–</span><span class="b">${bH2H}</span></div><div class="caption">Head-to-head</div></div>
-          <div class="fighter right side-b"><div><div class="fighter-tag">Player B</div><div class="fighter-name"><a href="#/player/${encodeURIComponent(pb.name)}">${nB}</a></div><div class="fighter-sub">P${pb.rank ?? '—'} · ${pb.points} pts</div></div>${h2hAvatarHTML(pb.name, colorB)}</div>
+          <div class="fighter side-a">${h2hAvatarHTML(pa.name, colorA)}<div><div class="fighter-tag">Player A</div><div class="fighter-name"><a href="#/player/${profileSeason}/${enc(pa.name)}">${nA}</a></div><div class="fighter-sub">P${pa.rank ?? '—'} · ${pa.points} pts</div></div></div>
+          <div class="match-score"><div class="score"><span class="a">${aH2H}</span><span class="sep">–</span><span class="b">${bH2H}</span></div><div class="caption">Head2Head</div></div>
+          <div class="fighter right side-b"><div><div class="fighter-tag">Player B</div><div class="fighter-name"><a href="#/player/${profileSeason}/${enc(pb.name)}">${nB}</a></div><div class="fighter-sub">P${pb.rank ?? '—'} · ${pb.points} pts</div></div>${h2hAvatarHTML(pb.name, colorB)}</div>
         </div>
-        <div class="h2h-share">${decided ? `<div class="rv-bar" role="img" aria-label="Head-to-head share: ${nA} ${shA}%, ties ${shT}%, ${nB} ${shB}%"><span class="a" style="width:${shA}%"></span>${shT ? `<span class="t" style="width:${shT}%"></span>` : ''}<span class="b" style="width:${shB}%"></span></div><div class="rv-bar-legend"><span class="a">${shA}%</span><span>Head-to-head share</span><span class="b">${shB}%</span></div>` : `<div class="rv-bar-legend" style="justify-content:center"><span>No shared editions yet</span></div>`}</div>
+        <div class="h2h-share">${decided ? `<div class="rv-bar" role="img" aria-label="Head2Head share: ${nA} ${shA}%, ties ${shT}%, ${nB} ${shB}%"><span class="a" style="width:${shA}%"></span>${shT ? `<span class="t" style="width:${shT}%"></span>` : ''}<span class="b" style="width:${shB}%"></span></div><div class="rv-bar-legend"><span class="a">${shA}%</span><span>Head2Head share</span><span class="b">${shB}%</span></div>` : `<div class="rv-bar-legend" style="justify-content:center"><span>No shared editions yet</span></div>`}</div>
         <div class="match-meta"><div>Shared editions<b>${commonEditions.length}</b></div><div>Average gap<b>${avgGap}</b></div><div>Ties<b>${ties}</b></div></div>
         <div class="vs-edge"><span>Category edge</span><span class="chip a">${nA} ${catA}</span><span class="chip">Even ${catEven}</span><span class="chip b">${nB} ${catB}</span></div>
         <div class="vs-table">${rowsHTML}</div>

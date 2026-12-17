@@ -27,7 +27,9 @@
       ] : []);
     }
 
-    function recordCard(record) {
+    /* Profile links open the season the records are for ("both" = the all-time profile). */
+    const profileHref = (season, name) => `#/player/${season === 'both' ? 'all' : season}/${enc(name)}`;
+    function recordCard(record, season) {
       const E = escapeHtml;
       const holders = record.holders || (record.player ? [record.player] : []);
       const head = `<div class="record-label">${E(record.label)}</div>`;
@@ -37,10 +39,10 @@
       const parts = String(record.value(p)).match(/^(\S+)\s*(.*)$/);
       const value = `<div class="record-value">${E(parts[1])}${parts[2] ? `<small>${E(parts[2])}</small>` : ''}</div>`;
       if (holders.length === 1) {
-        return `<a class="record-card" data-field="${E(record.field)}" href="#/player/${enc(p.name)}">${head}${value}<div class="record-holder">${avatarHTML(p.name, 30)} <span>${E(p.name)}</span></div><div class="record-note">${E(record.note)}</div></a>`;
+        return `<a class="record-card" data-field="${E(record.field)}" href="${profileHref(season, p.name)}">${head}${value}<div class="record-holder">${avatarHTML(p.name, 30)} <span>${E(p.name)}</span></div><div class="record-note">${E(record.note)}</div></a>`;
       }
       const MAX = 6;
-      const chips = holders.slice(0, MAX).map(h => `<a class="record-chip" href="#/player/${enc(h.name)}">${avatarHTML(h.name, 24)}<span>${E(h.name)}</span></a>`).join('');
+      const chips = holders.slice(0, MAX).map(h => `<a class="record-chip" href="${profileHref(season, h.name)}">${avatarHTML(h.name, 24)}<span>${E(h.name)}</span></a>`).join('');
       const more = holders.length > MAX ? `<span class="record-chip more">+${holders.length - MAX} more</span>` : '';
       return `<div class="record-card shared" data-field="${E(record.field)}">${head}${value}<div class="record-shared">Shared by ${holders.length} players</div><div class="record-holders">${chips}${more}</div><div class="record-note">${E(record.note)}</div></div>`;
     }
@@ -97,7 +99,13 @@
       const live = renderTicket();
       seasonSource(season).then(data => {
         const host = document.getElementById('recordContent'); if (!host || !live()) return;
-        host.innerHTML = recordDefinitions(computeAll(data).ranked).map(recordCard).join('');
+        const ranked = computeAll(data).ranked;
+        if (!ranked.length) { // one clear message instead of a page of empty record cards
+          host.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><b>No ${escapeHtml(labelFor(season))} results yet</b>Records fill in after the first edition. Pick an earlier season above to see its records.</div>`;
+          const races = document.getElementById('raceRecords'); if (races) races.closest('.race-records').remove();
+          return;
+        }
+        host.innerHTML = recordDefinitions(ranked).map(r => recordCard(r, season)).join('');
         recordSeasons(season).then(raceRecordCards).then(html => {
           if (!live()) return;
           const races = document.getElementById('raceRecords');
@@ -141,7 +149,7 @@
       const decided = r.aWins + r.bWins;
       const aShare = decided ? Math.round(r.aWins / decided * 100) : 50;
       const tier = rivalryTier(r);
-      const pl = name => `#/player/${enc(name)}`;
+      const pl = name => profileHref(season, name);
       return `<article class="rv-card ${featured ? 'featured' : ''}" style="--a-share:${aShare}%">
         <div class="rv-head">${featured ? `<span class="rv-kicker">Closest rivalry</span>` : `<span class="rv-rank">#${index + 1}</span>`}<span class="rv-tag tier-${tier.key}">${tier.label}</span></div>
         <div class="rv-versus">

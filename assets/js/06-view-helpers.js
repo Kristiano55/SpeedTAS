@@ -13,10 +13,11 @@
       main.innerHTML = `<div class="empty-state"><b>That season is unavailable right now</b>${escapeHtml(err && err.message ? err.message : String(err))}</div>`;
     }
     /* One placement as a small square: podium colours for 1-3, brighter when it scored points. */
+    /* Dropped results (best-of seasons) are struck through, with "dropped" spelled out for screen readers. */
     function formChip(place, title, href, dropped = false) {
       const cls = (place <= 3 ? 'p' + place : (pointsFor(place) > 0 ? 'pts' : '')) + (dropped ? ' dropped' : '');
-      const attrs = `class="fc ${cls}" title="${escapeHtml(title)}"`;
-      return href ? `<a ${attrs} href="${href}">${place}</a>` : `<span ${attrs}>${place}</span>`;
+      const attrs = `class="fc ${cls}" title="${escapeHtml(title)}"`, text = place + (dropped ? '<span class="sr-only"> (dropped)</span>' : '');
+      return href ? `<a ${attrs} href="${href}">${text}</a>` : `<span ${attrs}>${text}</span>`;
     }
     /* Classic 2-1-3 podium. entries = [[name, place], ...]; linkPrefix is the profile route prefix. */
     function podiumHTML(entries, linkPrefix = '#/player/') {
@@ -29,24 +30,47 @@
       }).join('')}</ol>`;
     }
 
+    /* ============ POP-UPS ============
+       Every pop-up is a native <dialog> opened with showModal(): focus moves into it, the page behind is inert so Tab
+       stays inside, Esc or a click on the backdrop closes it, and focus goes back to whatever opened it.
+       panelHTML should fill the dialog (the dialog itself is transparent). Returns the dialog element. */
+    function openModal(label, panelHTML, extraClass = '') {
+      closeModal();
+      const opener = document.activeElement;
+      const d = document.createElement('dialog');
+      d.className = 'modal' + (extraClass ? ' ' + extraClass : '');
+      d.setAttribute('aria-label', label);
+      d.innerHTML = panelHTML;
+      d.addEventListener('click', e => {if (e.target === d) d.close();}); // the backdrop
+      d.addEventListener('keydown', e => { // Tab wraps around inside the dialog instead of leaving for the browser bar
+        if (e.key !== 'Tab') return;
+        const items = [...d.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(el => !el.disabled && el.getClientRects().length);
+        if (!items.length) return;
+        const first = items[0], last = items[items.length - 1];
+        if (e.shiftKey && (document.activeElement === first || !d.contains(document.activeElement))) {e.preventDefault(); last.focus();}
+        else if (!e.shiftKey && document.activeElement === last) {e.preventDefault(); first.focus();}
+      });
+      d.addEventListener('close', () => {
+        d.remove();
+        if (opener && opener !== document.body && opener.isConnected && typeof opener.focus === 'function') opener.focus();
+      });
+      document.body.appendChild(d);
+      d.showModal();
+      return d;
+    }
+    function closeModal() {document.querySelectorAll('dialog.modal').forEach(d => d.open ? d.close() : d.remove());}
+
     /* ============ AVATAR MODAL (upload OR paste an image URL) ============
        Discord has no public, no-login API to fetch a user's avatar from just
        their numeric ID — that needs a bot token, which we won't hardcode into
        a shareable static file. The practical equivalent: in Discord, right-click
        a person's avatar → "Copy Avatar Link" → paste it here. */
-    function closeAvatarModal() {
-      const el = document.getElementById('avatarModalBackdrop');
-      if (el) el.remove();
-    }
+    function closeAvatarModal() {closeModal();}
     function openAvatarModal(name) {
-      closeAvatarModal();
-      const backdrop = document.createElement('div');
-      backdrop.id = 'avatarModalBackdrop';
-      backdrop.className = 'avatar-modal-backdrop';
       const proxyUrl = getAvatarProxyUrl();
       const safeName = escapeHtml(name);
-      backdrop.innerHTML = `
-    <div class="avatar-modal" role="dialog" aria-modal="true" aria-label="Change photo for ${safeName}">
+      openModal(`Change photo for ${name}`, `
+    <div class="avatar-modal">
       <div class="avatar-modal-head">
         <b>Change photo · ${safeName}</b>
         <button type="button" class="link-btn" id="avatarModalClose">Close</button>
@@ -63,11 +87,8 @@
         <b>Only have their Discord ID?</b> Use <a href="https://www.vibebot.gg/tools/avatar-downloader" target="_blank" rel="noopener">VibeBot's Avatar Downloader ↗</a>, or set up automatic lookup.
       </div>
     </div>
-  `;
-      document.body.appendChild(backdrop);
+  `, 'modal-narrow');
 
-      backdrop.addEventListener('click', (e) => {if (e.target === backdrop) closeAvatarModal();});
-      backdrop.addEventListener('keydown', (e) => {if (e.key === 'Escape') closeAvatarModal();});
       document.getElementById('avatarModalClose').addEventListener('click', closeAvatarModal);
       document.getElementById('avatarModalUploadBtn').addEventListener('click', () => {closeAvatarModal(); promptAvatarUpload(name);});
 

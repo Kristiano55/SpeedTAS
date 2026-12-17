@@ -27,7 +27,11 @@
         }),
         ...editionMatches.map(e => ({label: `Edition ${e.edition} (${GAME === 'tm20' ? 'TM20' : SEASON_INFO[e.season].short})`, href: `${GAME === 'tm20' ? '#/tm20' : '#'}/edition/${e.season}/${encodeURIComponent(e.edition)}`}))
       ];
-      if (!items.length) {searchResults.style.display = 'none'; return;}
+      if (!items.length) { // say so, instead of the list just not appearing
+        searchResults.innerHTML = `<p class="search-empty" role="status">No player or edition matches “${escapeHtml(searchInput.value.trim())}”</p>`;
+        searchResults.style.display = 'block';
+        return;
+      }
       // Real links: keyboard reachable (Tab / Enter), open with the normal hash navigation
       searchResults.innerHTML = items.map(it => `<a href="${it.href}">${escapeHtml(it.label)}</a>`).join('');
       searchResults.style.display = 'block';
@@ -62,23 +66,30 @@
     /* ============ DATA SOURCE STATUS BANNER ============ */
     let dataSourceStatus = 'live'; // 'live' | 'fallback' | 'manual'
 
+    /* Shown when the current season couldn't be loaded, when data was loaded by hand, or when Season 2 comes from the
+       copy built into the site (SEASON_2.savedCopy). The manual import is an organiser tool, tucked in a disclosure. */
     function renderStatusBanner() {
       const existing = document.getElementById('statusBanner');
       if (existing) existing.remove();
-      if (dataSourceStatus === 'live') return;
+      const savedS2 = !!(SEASON_2 && SEASON_2.savedCopy);
+      if (dataSourceStatus === 'live' && !savedS2) return;
 
       const banner = document.createElement('div');
       banner.id = 'statusBanner';
       banner.setAttribute('role', 'status');
-      const label = dataSourceStatus === 'fallback'
-        ? `Couldn't load the ${SEASON_INFO[CURRENT_TMNF_SEASON].label} results. The table stays empty until the connection is back.`
-        : "Showing manually loaded data.";
+      const cur = SEASON_INFO[CURRENT_TMNF_SEASON].label;
+      const parts = [];
+      if (dataSourceStatus === 'fallback') parts.push(`Couldn't load the ${cur} results right now, so ${cur} shows no editions for the moment.`);
+      if (dataSourceStatus === 'manual') parts.push('Showing manually loaded data.');
+      if (savedS2) parts.push(`${SEASON_INFO.s2.label} is a saved copy built into the site (the final standings, all ${SEASON_2.editions.length} editions), because the live data couldn't be loaded.`);
       banner.innerHTML = `
-    <span>${label}</span>
+    <span>${escapeHtml(parts.join(' '))}</span>
     <button class="btn" id="bannerRetry" type="button">Retry live</button>
-    <button class="btn" id="bannerManual" type="button">Load newer data</button>
     <span class="spacer"></span>
-    <a href="https://docs.google.com/spreadsheets/d/${SEASON_3_SHEET_ID}/gviz/tq?tqx=out:html&sheet=${encodeURIComponent(SHEET_NAME)}" target="_blank" rel="noopener">Check raw sheet ↗</a>
+    <details class="org-tools"><summary class="btn">Organiser tools</summary><div class="org-menu">
+      <button class="btn" id="bannerManual" type="button">Load newer data</button>
+      <a class="btn" href="https://docs.google.com/spreadsheets/d/${SEASON_3_SHEET_ID}/gviz/tq?tqx=out:html&sheet=${encodeURIComponent(SHEET_NAME)}" target="_blank" rel="noopener">Check raw sheet ↗</a>
+    </div></details>
   `;
       main.parentNode.insertBefore(banner, main);
       document.getElementById('bannerRetry').addEventListener('click', init);
@@ -135,6 +146,8 @@
       loadAvatarOverridesCache();
       prefillAvatarsFromStore();
       GAME = 'tmnf'; DATA.tm20 = null; // RAW below is always the TMNF data; TM2020 reloads on demand
+      resetSourceCaches(); // events, times, maps, videos and inputs are fetched again too
+      if (SEASON_2 && SEASON_2.savedCopy) {SEASON_2 = null; season2Promise = null; HOME_ARCHIVE = null; HOME_ARCHIVE_FAILED = false;} // try live Season 2 again
       main.innerHTML = `<div class="loader"><div class="spinner"></div> Loading SpeedTAS data...</div>`;
       const existingBanner = document.getElementById('statusBanner');
       if (existingBanner) existingBanner.remove();

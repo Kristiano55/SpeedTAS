@@ -57,6 +57,8 @@
     const EVENT_INDEX = {s2: null, s3: null, tm20: null};
     const eventPromises = {};
     const eventUrl = id => 'https://tmtas.exchange/events/' + id;
+    /* Ids from the Worker, the data files or TAS Exchange go into links only when they are plain numbers. */
+    const numId = v => /^\d+$/.test(String(v == null ? '' : v)) ? String(v) : null;
     function eventFor(game, edition) {
       const pinned = EVENT_ID_OVERRIDES[game] && EVENT_ID_OVERRIDES[game][String(edition)];
       if (pinned) return {id: pinned};
@@ -92,18 +94,13 @@
       }
       return eventPromises[game].then(r => {if (onUpdate) onUpdate(); return r;});
     }
+    /* History cards: a real link to the edition's TAS Exchange event, next to (not inside) the card's own link. */
     function fillHistoryEventLinks() {
       document.querySelectorAll('.history-event[data-edition]').forEach(el => {
-        const ev = eventFor(el.dataset.eventKey || eventKeyFor(curKey()), el.dataset.edition);
-        if (ev && !el.firstChild) el.innerHTML = `<span class="ext-link" data-ext="${eventUrl(ev.id)}" title="Open this event on TAS Exchange">TAS Exchange ↗</span>`;
+        const ev = eventFor(el.dataset.eventKey || eventKeyFor(curKey()), el.dataset.edition), id = ev && numId(ev.id);
+        if (id && !el.firstChild) el.innerHTML = `<a class="ext-link" href="${eventUrl(id)}" target="_blank" rel="noopener">TAS Exchange ↗<span class="sr-only"> for edition ${escapeHtml(el.dataset.edition)} (opens in a new tab)</span></a>`;
       });
     }
-    document.addEventListener('click', e => {
-      const x = e.target.closest && e.target.closest('[data-ext]');
-      if (!x) return;
-      e.preventDefault(); e.stopPropagation();
-      window.open(x.dataset.ext, '_blank', 'noopener');
-    }, true);
     function parseTimeSeconds(t) {
       const m = String(t || '').trim().match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/);
       return m ? (m[1] ? parseInt(m[1], 10) * 60 : 0) + parseFloat(m[2]) : null;
@@ -166,10 +163,11 @@
         let filled = 0;
         document.querySelectorAll('.run-cell[data-player]').forEach(cell => {
           const en = times[cell.dataset.player];
-          if (!en || !en.replay) return;
+          const replay = en && numId(en.replay), event = numId(eventId);
+          if (!replay || !event) return;
           const file = `${label} - ${cell.dataset.player}`;
-          const inputs = saved.has(en.replay) ? `<button type="button" class="run-btn" data-inputs="${en.replay}" data-file="${escapeHtml(file)}" title="Show the inputs">Inputs</button>` : '';
-          cell.innerHTML = `<span class="run-actions"><a class="run-btn" href="https://tmtas.exchange/events/${eventId}/replays/${en.replay}/download" target="_blank" rel="noopener" title="Download the replay (.Replay.Gbx) from TAS Exchange">Replay</a>${inputs}</span>`;
+          const inputs = saved.has(en.replay) ? `<button type="button" class="run-btn" data-inputs="${replay}" data-file="${escapeHtml(file)}" title="Show the inputs">Inputs</button>` : '';
+          cell.innerHTML = `<span class="run-actions"><a class="run-btn" href="https://tmtas.exchange/events/${event}/replays/${replay}/download" target="_blank" rel="noopener" title="Download the replay (.Replay.Gbx) from TAS Exchange">Replay</a>${inputs}</span>`;
           filled++;
         });
         const table = document.querySelector('.results-table');
@@ -199,25 +197,21 @@
           const best = Math.min(...Object.values(ed).map(x => x.secs)), gap = mine.secs - best;
           row.querySelector('.t-time').textContent = mine.time;
           row.querySelector('.t-gap').innerHTML = gap < 0.0005 ? '<span class="t-win">Winner</span>' : `<span class="t-plus">+${gap.toFixed(2)}</span>`;
-          if (mine.replay && mine.eventId) row.querySelector('.t-run').innerHTML = `<a class="run-btn" href="https://tmtas.exchange/events/${mine.eventId}/replays/${mine.replay}/download" target="_blank" rel="noopener" title="Download the replay (.Replay.Gbx) from TAS Exchange">Replay</a>`;
+          if (numId(mine.replay) && numId(mine.eventId)) row.querySelector('.t-run').innerHTML = `<a class="run-btn" href="https://tmtas.exchange/events/${numId(mine.eventId)}/replays/${numId(mine.replay)}/download" target="_blank" rel="noopener" title="Download the replay (.Replay.Gbx) from TAS Exchange">Replay</a>`;
         });
       }));
     }
     document.addEventListener('click', e => {
       const btn = e.target.closest('[data-inputs]');
       if (btn) openInputs(btn.dataset.inputs, btn.dataset.file);
-      if (e.target.closest('[data-close-inputs]') || e.target.classList.contains('inputs-overlay')) closeInputs();
+      if (e.target.closest('[data-close-inputs]')) closeInputs();
     });
-    document.addEventListener('keydown', e => {if (e.key === 'Escape') closeInputs();});
-    function closeInputs() {const o = document.querySelector('.inputs-overlay'); if (o) o.remove();}
+    const closeInputs = () => closeModal(); // pop-ups are <dialog>s: Esc and the backdrop close them (openModal)
     function openInputs(replayId, fileLabel) {
-      closeInputs();
-      const E = escapeHtml, o = document.createElement('div');
-      o.className = 'inputs-overlay';
-      o.innerHTML = `<div class="inputs-panel" role="dialog" aria-modal="true" aria-label="Inputs for ${E(fileLabel)}">
+      const E = escapeHtml;
+      const o = openModal(`Inputs for ${fileLabel}`, `<div class="inputs-panel">
         <div class="inputs-head"><div><div class="panel-label">Inputs</div><b>${E(fileLabel)}</b></div><button type="button" class="run-btn" data-close-inputs aria-label="Close">✕</button></div>
-        <div class="inputs-body"><div class="loader"><div class="spinner"></div> Loading inputs…</div></div></div>`;
-      document.body.appendChild(o);
+        <div class="inputs-body"><div class="loader"><div class="spinner"></div> Loading inputs…</div></div></div>`);
       o.querySelector('[data-close-inputs]').focus();
       const tm20 = GAME === 'tm20';
       fetch(`${inputsDir()}/${encodeURIComponent(replayId)}.txt`, {cache: 'no-cache'}).then(r => {if (!r.ok) throw new Error('not saved yet'); return r.text();}).then(text => {
@@ -249,9 +243,9 @@
       const game = eventKeyFor(seasonKey);
       loadEventIndex(game).then(() => {
         const ev = eventFor(game, edition);
-        if (!ev || !stillHere()) return;
+        if (!ev || !numId(ev.id) || !stillHere()) return;
         const link = document.getElementById('eventLink');
-        if (link) {link.href = eventUrl(ev.id); link.style.display = '';}
+        if (link) {link.href = eventUrl(numId(ev.id)); link.style.display = '';}
         const proxyUrl = (SPEEDTAS_API_URL || '').replace(/\/+$/, '');
         return repoEvents().then(repo => {
           const saved = repo && repo[game] && repo[game][String(edition)];
@@ -259,7 +253,7 @@
           /* Not saved by the Action (e.g. times still hidden): ask the Worker, but at most once a day per event. */
           const missKey = 'speedtas_evmiss_' + ev.id;
           try {const t = +localStorage.getItem(missKey); if (t && Date.now() - t < 864e5) return null;} catch (e) {}
-          return fetch(`${proxyUrl}/event-results?id=${ev.id}`).then(r => r.ok ? r.json() : null).then(d => {
+          return fetch(`${proxyUrl}/event-results?id=${numId(ev.id)}`).then(r => r.ok ? r.json() : null).then(d => {
             if (!d || !d.results || !d.results.length) {try {localStorage.setItem(missKey, String(Date.now()));} catch (e) {}}
             return d;
           });
@@ -281,8 +275,8 @@
     const repoMaps = () => MAPS_PROMISE || (MAPS_PROMISE = fetch('data/maps.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : {}).catch(() => ({})));
     const mapKeyFor = seasonKey => GAME === 'tm20' ? 'tm20' : seasonKey;
     const fmtMs = ms => {if (ms == null) return '—'; const s = ms / 1000, m = Math.floor(s / 60); return m ? `${m}:${(s - m * 60).toFixed(2).padStart(5, '0')}` : s.toFixed(2);};
-    const mapThumb = map => map.thumbFile || map.thumbUrl || (map.tmx && map.thumb ? `https://tmnf.exchange/trackshow/${map.tmx}/image/1` : ''); // thumbFile = copy saved in the repo by the Action
-    const mapLink = map => map.tmx ? `https://tmnf.exchange/trackshow/${map.tmx}` : (map.tas ? `https://tmtas.exchange/trackshow/${map.tas.track}?exchange=tm2020` : '');
+    const mapThumb = map => map.thumbFile || map.thumbUrl || (numId(map.tmx) && map.thumb ? `https://tmnf.exchange/trackshow/${numId(map.tmx)}/image/1` : ''); // thumbFile = copy saved in the repo by the Action
+    const mapLink = map => numId(map.tmx) ? `https://tmnf.exchange/trackshow/${numId(map.tmx)}` : (map.tas && numId(map.tas.track) ? `https://tmtas.exchange/trackshow/${numId(map.tas.track)}?exchange=tm2020` : '');
     /* How far one hour got: 0% = author time, 100% = the all-time TAS record. */
     function recordProgress(map, winnerSecs) {
       if (!map || !map.tas || !map.authorTime || winnerSecs == null) return null;
@@ -333,7 +327,7 @@
             <div class="map-stats">
               ${row('Author time', map.authorTime ? fmtMs(map.authorTime) : '')}
               ${row(GAME === 'tm20' ? '' : 'TMX record', map.wr && map.wr.time ? `${fmtMs(map.wr.time)}${map.wr.by ? ` <small>${E(map.wr.by)}</small>` : ''}` : '')}
-              ${row('All-time TAS record', map.tas ? `<a href="https://tmtas.exchange/trackshow/${map.tas.track}?exchange=${GAME === 'tm20' ? 'tm2020' : 'tmnf'}" target="_blank" rel="noopener">${fmtMs(map.tas.time)}</a>${map.tas.by ? ` <small>${E(map.tas.by)}</small>` : ''}` : '')}
+              ${row('All-time TAS record', map.tas ? `${numId(map.tas.track) ? `<a href="https://tmtas.exchange/trackshow/${numId(map.tas.track)}?exchange=${GAME === 'tm20' ? 'tm2020' : 'tmnf'}" target="_blank" rel="noopener">${fmtMs(map.tas.time)}</a>` : fmtMs(map.tas.time)}${map.tas.by ? ` <small>${E(map.tas.by)}</small>` : ''}` : '')}
               ${row('One-hour winner', winnerSecs != null ? fmtMs(Math.round(winnerSecs * 1000)) : '')}
             </div>
             ${progressHTML(recordProgress(map, winnerSecs))}
@@ -382,13 +376,22 @@
       return `<a class="map-tile" href="${base}/edition/${seasonKey}/${enc(ed.edition)}">
         <div class="map-tile-img">${thumb ? `<img src="${E(thumb)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="map-tile-num">#${E(ed.edition)}</span></div>
         <div class="map-tile-body"><b>${E(map ? map.name : 'Edition ' + ed.edition)}</b>
-          <small>${w.winner ? `🏆 ${E(w.winner)}${w.secs != null ? ' · ' + fmtMs(Math.round(w.secs * 1000)) : ''}` : ''}</small>
+          ${w.winner ? `<small class="tile-winner">${HONOR_SVG.champion}<span class="sr-only">Winner: </span>${E(w.winner)}${w.secs != null ? ' · ' + fmtMs(Math.round(w.secs * 1000)) : ''}</small>` : ''}
           ${map && map.authorTime ? `<small>Author time ${fmtMs(map.authorTime)}</small>` : ''}
           ${map && map.tas ? `<small>TAS record ${fmtMs(map.tas.time)}${map.tas.by ? ' · ' + E(map.tas.by) : ''}</small>` : ''}
           ${progressHTML(recordProgress(map, w.secs))}</div></a>`;
     }).join('')}</div>`;
         main.querySelectorAll('[data-maps-season]').forEach(btn => btn.addEventListener('click', () => goSeason('/maps/' + btn.dataset.mapsSeason)));
       })).catch(err => {if (live()) seasonError(err);});
+    }
+
+    /* "Refresh data" (init) starts these side files over too, so a new edition gets its times, maps and links. */
+    function resetSourceCaches() {
+      REPO_EVENTS = null; POSTED_TIMES = null; MAPS_PROMISE = null; VIDEOS_PROMISE = null;
+      Object.keys(SEASON_TIMES).forEach(k => delete SEASON_TIMES[k]);
+      Object.keys(eventPromises).forEach(k => delete eventPromises[k]);
+      Object.keys(EVENT_INDEX).forEach(k => {EVENT_INDEX[k] = null;});
+      Object.keys(INPUTS_INDEX).forEach(k => delete INPUTS_INDEX[k]);
     }
 
     /* ============ RESULTS POST (copy into Discord) ============ */
@@ -454,13 +457,10 @@
       return lines.join('\n');
     }
     function openTextModal(title, text, hint) {
-      closeInputs();
-      const E = escapeHtml, o = document.createElement('div');
-      o.className = 'inputs-overlay';
-      o.innerHTML = `<div class="inputs-panel" role="dialog" aria-modal="true" aria-label="${E(title)}">
+      const E = escapeHtml;
+      const o = openModal(`${hint}: ${title}`, `<div class="inputs-panel">
         <div class="inputs-head"><div><div class="panel-label">${E(hint)}</div><b>${E(title)}</b></div><button type="button" class="run-btn" data-close-inputs aria-label="Close">✕</button></div>
-        <div class="inputs-body"><div class="inputs-tools"><button type="button" class="btn" data-copy>Copy</button></div><pre class="inputs-text post-text">${E(text)}</pre></div></div>`;
-      document.body.appendChild(o);
+        <div class="inputs-body"><div class="inputs-tools"><button type="button" class="btn" data-copy>Copy</button></div><pre class="inputs-text post-text">${E(text)}</pre></div></div>`);
       o.querySelector('[data-copy]').addEventListener('click', ev => {navigator.clipboard.writeText(text).then(() => {ev.target.textContent = 'Copied';}, () => {ev.target.textContent = 'Copy failed';});});
       o.querySelector('[data-close-inputs]').focus();
     }
@@ -471,7 +471,7 @@
       let clip = '', ping = true;
       try {clip = localStorage.getItem(key) || ''; ping = localStorage.getItem('speedtas_post_ping') !== '0';} catch (e) {}
       openTextModal(`Edition #${ed.edition}`, resultsPostText(ed, seasonKey, data, clip, ping), 'Results post for Discord');
-      const panel = document.querySelector('.inputs-overlay .inputs-body');
+      const panel = document.querySelector('dialog.modal .inputs-body');
       if (!panel) return;
       const field = document.createElement('label');
       field.className = 'clip-field';

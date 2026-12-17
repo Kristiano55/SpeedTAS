@@ -78,7 +78,7 @@
       main.innerHTML = `
     ${GAME === 'tmnf' ? '<div id="liveSlot"></div>' : ''}
     <header class="page-head">
-      ${archive ? `<div class="kicker">${gameName} · Off-season · ${startAnnounced(info) ? `${E(info.label)} starts ${E(fmtLisbonDay(info.start))}` : `${E(info.label)} coming soon`}</div>
+      ${archive ? `<div class="kicker">${gameName} · Off-season${archive.savedCopy ? ' · Saved copy' : ''} · ${startAnnounced(info) ? `${E(info.label)} starts ${E(fmtLisbonDay(info.start))}` : `${E(info.label)} coming soon`}</div>
       <h1>${E(SEASON_INFO[ARCHIVE_DEFAULT].label)} <em>final standings</em></h1>
       <p>One hour to TAS a map, fastest run wins. Until ${E(info.label)} starts, here's how ${E(SEASON_INFO[ARCHIVE_DEFAULT].label)} finished after ${plural(totalEditions, 'edition')}.</p>` : `<div class="kicker">${gameName} · ${info && info.editions ? `${totalEditions} of ${info.editions} editions run` : plural(totalEditions, 'edition') + ' run'}</div>
       <h1>${E(S2L())} <em>${seasonDone ? 'final standings' : 'standings'}</em></h1>
@@ -125,7 +125,7 @@
 
     <section>
       <div class="head-row">
-        <h2 class="section-title">${archive || seasonDone ? 'Final table' : 'Championship table'}</h2>${!archive && info && info.bestOf ? `<span class="head-note">Best ${info.bestOf} of ${info.editions} count · dropped results are faded</span>` : ''}
+        <h2 class="section-title">${archive || seasonDone ? 'Final table' : 'Championship table'}</h2>${!archive && info && info.bestOf ? `<span class="head-note">Best ${info.bestOf} of ${info.editions} count · dropped results are struck through</span>` : ''}
         <div class="toolbar-group">
           <div class="seg" role="group" aria-label="Leaderboard range">
             <button type="button" class="filter-btn ${range === 'all' ? 'active' : ''}" data-filter="all" aria-pressed="${range === 'all'}">All editions</button>

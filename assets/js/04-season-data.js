@@ -45,6 +45,15 @@
     /* Each season keeps its own colour on the card: Seasons 1-2 lime, Season 3 purple, TM2020 cyan. */
     const SEASON_COLORS = {s1: '#e9fb59', s2: '#e9fb59', s3: '#b388ff', tm20: '#59d6fb'};
     const cardColor = key => GAME === 'tm20' ? SEASON_COLORS.tm20 : (SEASON_COLORS[key] || accentHex());
+    /* The site's trophy / medal line icons (HONOR_SVG) drawn on the canvas: no emoji, same shapes as the page. */
+    function drawHonorIcon(g, honor, x, y, size, color, lineWidth = 1.5) {
+      const svg = HONOR_SVG[honor === 'champion' ? 'champion' : 'runner'];
+      g.save(); g.translate(x, y); g.scale(size / 24, size / 24);
+      g.strokeStyle = color; g.lineWidth = lineWidth; g.lineCap = 'round'; g.lineJoin = 'round';
+      for (const m of svg.matchAll(/<path d="([^"]+)"/g)) g.stroke(new Path2D(m[1]));
+      for (const m of svg.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)) {g.beginPath(); g.arc(+m[1], +m[2], +m[3], 0, Math.PI * 2); g.stroke();}
+      g.restore();
+    }
     function roundRect(g, x, y, w, h, r) {g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();}
     async function drawSeasonCard(p, seasonText, rankText, color, allowPhoto = true, honor = null) {
       const honorColor = honor === 'champion' ? '#ffcf3f' : honor === 'runner' ? '#c9ccd6' : color;
@@ -64,7 +73,7 @@
       g.restore();
       g.fillStyle = color; g.fillRect(0, 0, W, 8);
       if (honor) { // big faint trophy / medal behind the name
-        g.save(); g.globalAlpha = 0.13; g.font = `330px ${body}`; g.textAlign = 'right'; g.fillText(honor === 'champion' ? '🏆' : '🥈', W - 30, 420); g.restore();
+        g.save(); g.globalAlpha = 0.13; drawHonorIcon(g, honor, W - 350, 100, 320, honorColor); g.restore();
       }
       // logo: big "SPEED" + "TAS" in a slanted season-coloured block, like the site header
       g.font = `italic 900 64px ${display}`; g.textBaseline = 'alphabetic';
@@ -90,7 +99,10 @@
       g.fillStyle = text; g.font = `italic 900 88px ${display}`;
       let name = p.name; while (g.measureText(name).width > 820 && name.length > 3) name = name.slice(0, -2) + '…';
       g.fillText(name, 290, 268);
-      if (honor) {g.fillStyle = honorColor; g.font = `italic 900 40px ${display}`; g.fillText(`${honor === 'champion' ? '🏆' : '🥈'} ${seasonText} ${honor === 'champion' ? 'Champion' : 'Runner-up'}`.toUpperCase(), 292, 324);}
+      if (honor) {
+        drawHonorIcon(g, honor, 290, 288, 40, honorColor, 2);
+        g.fillStyle = honorColor; g.font = `italic 900 40px ${display}`; g.fillText(`${seasonText} ${honor === 'champion' ? 'Champion' : 'Runner-up'}`.toUpperCase(), 342, 324);
+      }
       else if (rankText) {g.fillStyle = color; g.font = `800 34px ${display}`; g.fillText(rankText, 292, 320);}
       // stat tiles
       const stats = [['Points', p.points], ['Wins', p.wins], ['Podiums', p.podiums], ['Editions', p.played], ['Best', 'P' + p.best], ['Avg place', p.avgPlacement.toFixed(1)]];
@@ -110,13 +122,10 @@
     }
     async function openSeasonCard(p, seasonText, rankText, seasonKey, honor = null) {
       const color = cardColor(seasonKey);
-      closeInputs();
-      const E = escapeHtml, o = document.createElement('div');
-      o.className = 'inputs-overlay';
-      o.innerHTML = `<div class="inputs-panel card-panel" role="dialog" aria-modal="true" aria-label="Season card">
-        <div class="inputs-head"><div><div class="panel-label">Share</div><b>${E(p.name)} · ${E(seasonText)}</b></div><button type="button" class="run-btn" data-close-inputs aria-label="Close">✕</button></div>
-        <div class="inputs-body"><div class="loader"><div class="spinner"></div> Drawing the card…</div></div></div>`;
-      document.body.appendChild(o);
+      const E = escapeHtml, kind = honor === 'champion' ? 'Champion card' : honor === 'runner' ? 'Runner-up card' : 'Season card';
+      const o = openModal(`${kind}: ${p.name}, ${seasonText}`, `<div class="inputs-panel">
+        <div class="inputs-head"><div><div class="panel-label">${kind}</div><b>${E(p.name)} · ${E(seasonText)}</b></div><button type="button" class="run-btn" data-close-inputs aria-label="Close">✕</button></div>
+        <div class="inputs-body"><div class="loader"><div class="spinner"></div> Drawing the card…</div></div></div>`, 'modal-wide');
       let canvas = await drawSeasonCard(p, seasonText, rankText, color, true, honor);
       const body = o.querySelector('.inputs-body');
       if (!body) return;
@@ -127,7 +136,7 @@
       }
       if (!url) {body.innerHTML = '<p class="inputs-note">This browser could not create the image.</p>'; return;}
       const file = `SpeedTAS ${seasonText}${honor === 'champion' ? ' Champion' : honor === 'runner' ? ' Runner-up' : ''} - ${p.name}.png`;
-      body.innerHTML = `<img class="card-preview" src="${url}" alt="Season card for ${E(p.name)}">
+      body.innerHTML = `<img class="card-preview" src="${url}" alt="${kind} for ${E(p.name)}, ${E(seasonText)}">
         <div class="inputs-tools"><a class="btn" download="${E(file)}" href="${url}">Download PNG</a>${window.ClipboardItem ? '<button type="button" class="btn" data-copy-img>Copy image</button>' : ''}</div>`;
       const copyBtn = body.querySelector('[data-copy-img]');
       if (copyBtn) copyBtn.addEventListener('click', () => canvas.toBlob(blob => navigator.clipboard.write([new ClipboardItem({'image/png': blob})]).then(() => {copyBtn.textContent = 'Copied';}, () => {copyBtn.textContent = 'Copy failed';})));
@@ -355,7 +364,13 @@
       if (!season2Promise) {
         season2Promise = loadSeason2Live()
           .then(data => SEASON_2 = data)
-          .catch(err => {console.warn('Season 2 live fetch failed; using saved snapshot.', err); return SEASON_2 = parseDelimitedText(FALLBACK_CSV_TEXT);});
+          .catch(err => {
+            console.warn('Season 2 live fetch failed; using saved snapshot.', err);
+            SEASON_2 = parseDelimitedText(FALLBACK_CSV_TEXT);
+            SEASON_2.savedCopy = true; // pages and the status banner say so
+            renderStatusBanner();
+            return SEASON_2;
+          });
       }
       return season2Promise;
     }

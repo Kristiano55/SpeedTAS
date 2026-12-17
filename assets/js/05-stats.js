@@ -35,6 +35,13 @@
           p.points = p.history.reduce((a, h) => a + (h.dropped ? 0 : h.points), 0);
           p.droppedPoints = p.scored - p.points;
         });
+      } else if (data.dropped && data.dropped.size) { // several seasons combined: each season's own dropped results
+        Object.values(players).forEach(p => {
+          p.scored = p.points;
+          p.history.forEach(h => {if (data.dropped.has(h.edition + '\u0000' + p.name)) h.dropped = true;});
+          p.points = p.history.reduce((a, h) => a + (h.dropped ? 0 : h.points), 0);
+          p.droppedPoints = p.scored - p.points;
+        });
       }
 
       // cumulative points per player aligned to edition order
@@ -43,7 +50,7 @@
         let running = 0;
         const map = {};
         if (bestOf) p.history.forEach((h, i) => {map[h.edition] = countedSum(p.history.slice(0, i + 1).map(x => x.points));});
-        else p.history.forEach(h => {running += h.points; map[h.edition] = running;});
+        else p.history.forEach(h => {running += h.dropped ? 0 : h.points; map[h.edition] = running;});
         let last = 0;
         p.cumulative = editionOrder.map(e => {if (map[e] !== undefined) last = map[e]; return last;});
       });
@@ -56,7 +63,7 @@
         p.top10 = p.placements.filter(x => x <= 10).length;
         p.winRate = p.played ? p.wins / p.played : 0;
         p.podiumRate = p.played ? p.podiums / p.played : 0;
-        p.avgPoints = p.played ? (bestOf ? p.scored : p.points) / p.played : 0; // true average per race, dropped results included
+        p.avgPoints = p.played ? (p.scored != null ? p.scored : p.points) / p.played : 0; // true average per race, dropped results included
       });
 
       // Streaks — computed over the FULL edition order (not just the player's
@@ -121,12 +128,12 @@
       Object.values(players).forEach(p => {
         const badges = [];
         if (p.wins >= 1) badges.push({label: 'Winner'});
-        if (p.wins >= 3) badges.push({label: 'Multi Winner'});
-        if (p.maxPodiumStreak >= 5) badges.push({label: '5 Podium Streak'});
-        if (p.rank && p.rank <= 3) badges.push({label: 'Top 3 Leaderboard'});
-        if (p.played >= 10) badges.push({label: '10 Editions Played'});
-        if (p.points >= 100) badges.push({label: '100 Points'});
-        if (GAME === 'tm20' && p.top10 >= 10) badges.push({label: '10 Top-10 Finishes'});
+        if (p.wins >= 3) badges.push({label: 'Multi-winner'});
+        if (p.maxPodiumStreak >= 5) badges.push({label: '5-podium streak'});
+        if (p.rank && p.rank <= 3) badges.push({label: 'Top 3 in the standings'});
+        if (p.played >= 10) badges.push({label: '10 editions played'});
+        if (p.points >= 100) badges.push({label: '100 points'});
+        if (GAME === 'tm20' && p.top10 >= 10) badges.push({label: '10 top-10 finishes'});
         p.badges = badges;
       });
 

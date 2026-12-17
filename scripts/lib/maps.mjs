@@ -1,8 +1,8 @@
 // scripts/lib/maps.mjs — Map details (TMX packs or name search), TAS records, map pictures.
 // Part of scripts/update-data.mjs (see the top of that file for what a run does).
 import { writeFile, mkdir, access } from 'node:fs/promises';
-import { OUT, REPORT, get } from './common.mjs';
-import { MAP_FIELDS, MAP_PACKS, MAP_SEARCH, MAP_SEASONS } from './config.mjs';
+import { OUT, REPORT, get, safeName } from './common.mjs';
+import { MAP_AUTHORS, MAP_FIELDS, MAP_PACKS, MAP_SEARCH, MAP_SEASONS } from './config.mjs';
 
 /* Edition number from a map name: "SpeedTAS 2 #7", "SpeedTAS nº12", "SpeedTAS n43". */
 export function editionFromMapName(name) {
@@ -24,15 +24,28 @@ export async function fetchPack(packId) {
   return tracks;
 }
 
-/* Maps whose name matches a season's pattern ("SpeedTAS 3 #4"), from TMX's name search. */
-export async function searchTracks({ query, name }) {
+/* True when one of a map's authors is an expected uploader (no list = anyone). Case and symbols are ignored. */
+export function byExpectedAuthor(authors, expected) {
+  if (!expected || !expected.length) return true;
+  const key = (n) => String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const want = new Set(expected.map(key));
+  return (authors || []).some((a) => want.has(key(a)));
+}
+
+const tmxAuthors = (t) => (t.Authors || []).map((a) => a.User && a.User.Name).filter(Boolean);
+
+/* Maps whose name matches a season's pattern ("SpeedTAS 3 #4"), from TMX's name search. With `authors`, maps by
+   anyone else are left out (and listed in `skipped`). */
+export async function searchTracks({ query, name, authors }, skipped = []) {
   const tracks = [];
   let after = null;
   for (let i = 0; i < 5; i++) {
     const res = await get(`https://tmnf.exchange/api/tracks?name=${encodeURIComponent(query)}&count=100&fields=${encodeURIComponent(MAP_FIELDS)}${after ? `&after=${after}` : ''}`);
     if (!res.ok) throw new Error(`TMX search HTTP ${res.status}`);
     const j = await res.json();
-    tracks.push(...(j.Results || []).filter((t) => name.test(t.TrackName || '')));
+    for (const t of (j.Results || []).filter((x) => name.test(x.TrackName || ''))) {
+      if (byExpectedAuthor(tmxAuthors(t), authors)) tracks.push(t); else skipped.push(t);
+    }
     if (!j.More || !(j.Results || []).length) break;
     after = j.Results[j.Results.length - 1].TrackId;
   }
@@ -54,29 +67,34 @@ export async function fetchTasTracks() {
   return all;
 }
 
-export async function updateMaps(previous) {
+export async function updateMaps(previous, { fetchTas = fetchTasTracks, fetchPackFn = fetchPack, searchFn = searchTracks } = {}) {
   const maps = { ...previous };
   delete maps.updatedAt;
-  let tas = [];
-  try { tas = await fetchTasTracks(); } catch (err) { console.warn(`maps: TAS Exchange records unavailable (${err.message})`); REPORT.warnings.push(`TAS records for maps unavailable this run (${err.message}).`); }
+  let tas = [], tasOk = true;
+  try { tas = await fetchTas(); } catch (err) { tasOk = false; console.warn(`maps: TAS Exchange records unavailable (${err.message})`); REPORT.warnings.push(`TAS records for maps unavailable this run (${err.message}); kept the previous records.`); }
   const tasByTmx = Object.fromEntries(tas.filter((t) => t.tmx_id).map((t) => [String(t.tmx_id), t]));
+  // When TAS Exchange couldn't be read, each map keeps the TAS record it had (an outage must not wipe them).
+  const prevTas = {};
+  for (const season of MAP_SEASONS) for (const m of Object.values(previous[season] || {})) if (m && m.tmx) prevTas[String(m.tmx)] = m.tas || null;
   const tasRecord = (t) => (t && t.tas_time ? { track: t.track_id, time: t.tas_time, by: t.author || null } : null);
   const mapEntry = (t) => ({
-    tmx: t.TrackId, name: t.TrackName.trim(), authors: (t.Authors || []).map((a) => a.User && a.User.Name).filter(Boolean),
+    tmx: t.TrackId, name: t.TrackName.trim(), authors: tmxAuthors(t),
     authorTime: t.AuthorTime || null, wr: t.WRReplay ? { time: t.WRReplay.ReplayTime, by: t.WRReplay.User ? t.WRReplay.User.Name : null } : null,
-    thumb: !!t.HasThumbnail, tas: tasRecord(tasByTmx[String(t.TrackId)]),
+    thumb: !!t.HasThumbnail, tas: tasOk ? tasRecord(tasByTmx[String(t.TrackId)]) : (prevTas[String(t.TrackId)] ?? null),
   });
   for (const [season, search] of Object.entries(MAP_SEARCH)) {
     if (MAP_PACKS[season]) continue;
     try {
-      const found = await searchTracks(search);
+      const skipped = [];
+      const found = await searchFn(search, skipped);
+      if (skipped.length) REPORT.warnings.push(`${season} maps: skipped ${skipped.map((t) => `${safeName(t.TrackName)} by ${safeName(tmxAuthors(t).join(', ') || 'unknown')}`).join('; ')} (not uploaded by ${search.authors.join(' or ')}; add the author to MAP_AUTHORS in scripts/lib/config.mjs if it is official).`);
       if (!Object.keys(found).length) { console.log(`maps ${season}: no maps on TMX yet`); continue; }
       maps[season] = Object.fromEntries(Object.entries(found).map(([ed, t]) => [ed, mapEntry(t)]));
     } catch (err) { console.warn(`maps ${season}: kept the previous data (${err.message})`); REPORT.warnings.push(`${season} maps: kept the previous data (${err.message}).`); }
   }
   for (const [season, pack] of Object.entries(MAP_PACKS)) {
     try {
-      const tracks = await fetchPack(pack);
+      const tracks = await fetchPackFn(pack);
       const used = new Set(tracks.map((t) => editionFromMapName(t.TrackName)).filter(Boolean));
       const out = {};
       tracks.forEach((t, i) => {
@@ -89,12 +107,16 @@ export async function updateMaps(previous) {
     } catch (err) { console.warn(`maps ${season}: kept the previous data (${err.message})`); REPORT.warnings.push(`${season} maps: kept the previous data (${err.message}).`); }
   }
   // TM2020 maps aren't in a TMX pack; TAS Exchange knows them by name ("SpeedTAS #4") with a Nadeo thumbnail.
-  const tm20 = {};
+  // Only maps by the expected author count, so a look-alike upload can't replace an edition's map.
+  const tm20 = {}, tm20Skipped = [];
   tas.filter((t) => t.tmx_exchange === 'tm2020').forEach((t) => {
     const name = String(t.track_name).replace(/\$[0-9a-f]{3}|\$[a-z]/gi, '').trim();
     const ed = editionFromMapName(name);
-    if (ed) tm20[ed] = { name, authors: [t.track_author].filter(Boolean), authorTime: t.author_time || null, thumbUrl: t.thumbnail_url || null, tas: tasRecord(t) };
+    if (!ed) return;
+    if (!byExpectedAuthor([t.track_author], MAP_AUTHORS.tm20)) { tm20Skipped.push(`${safeName(name)} by ${safeName(t.track_author || 'unknown')}`); return; }
+    tm20[ed] = { name, authors: [t.track_author].filter(Boolean), authorTime: t.author_time || null, thumbUrl: t.thumbnail_url || null, tas: tasRecord(t) };
   });
+  if (tm20Skipped.length) REPORT.warnings.push(`tm20 maps: skipped ${tm20Skipped.join('; ')} (not uploaded by ${MAP_AUTHORS.tm20.join(' or ')}; add the author to MAP_AUTHORS in scripts/lib/config.mjs if it is official).`);
   if (Object.keys(tm20).length) maps.tm20 = tm20;
   return maps;
 }

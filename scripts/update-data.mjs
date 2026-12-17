@@ -3,6 +3,7 @@
 //   node scripts/update-data.mjs            fetch sheets + TAS Exchange events, write data/
 //   node scripts/update-data.mjs --sheets   sheets only
 //   node scripts/update-data.mjs --selftest parse the built-in samples, write nothing
+//   node scripts/update-data.mjs --trust-decoder   accept a changed TM2020 decoder from TAS Exchange (see inputs.mjs)
 //
 // What it does:
 //  1. Reads the Google Sheets into data/s1.json, s2.json, s3.json, tm20.json.
@@ -23,12 +24,12 @@
 
 import { readFile, mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { OUT, REPORT, get, readJson, writeJson, writeJsonIfChanged } from './lib/common.mjs';
+import { OUT, REPORT, get, readJson, retryAfterMs, safeName, writeJson, writeJsonIfChanged } from './lib/common.mjs';
 import { AUTO_IMPORT, EVENT_SETS, MAP_PACKS, MAP_SEARCH, SHEETS } from './lib/config.mjs';
-import { extractTitle, parseEventResults, updateEvents } from './lib/events.mjs';
+import { extractTitle, migrateEventState, parseEventResults, updateEvents, wantsResults } from './lib/events.mjs';
 import { datasetChanges, expectedEditions, guardDataset, readSchedule, writeReport } from './lib/guard.mjs';
-import { inputsToScript, saveInputs, tm2020Decoder, validTm2020Script, writeInputsIndex } from './lib/inputs.mjs';
-import { editionFromMapName, fetchPack, saveThumbs, searchTracks, updateMaps } from './lib/maps.mjs';
+import { checkDecoder, inputsToScript, saveInputs, tm2020Decoder, validTm2020Script, writeInputsIndex } from './lib/inputs.mjs';
+import { byExpectedAuthor, editionFromMapName, fetchPack, saveThumbs, searchTracks, updateMaps } from './lib/maps.mjs';
 import { relinkVideos, updateAvatars, updateVideos, videoEdition } from './lib/media.mjs';
 import { autoImport, learnAliases, resolveName } from './lib/names.mjs';
 import { GVIZ_CALLBACK, buildDatasetFromGrid, fetchSheet, parseCsvGrid, parseGvizText } from './lib/sheets.mjs';
@@ -83,7 +84,7 @@ async function main() {
     const { data, added, unknown } = autoImport(datasets[key], events[set], aliases, namesFor(key));
     datasets[key] = data;
     if (added.length) console.log(`${key}: auto-imported edition(s) ${added.join(', ')} from TAS Exchange` + (unknown.length ? ` (new or unrecognised names: ${unknown.join(', ')})` : ''));
-    if (unknown.length) REPORT.warnings.push(`${key}: TAS Exchange names not matched to a sheet player (shown as typed until the sheet has them): ${unknown.join(', ')}.`);
+    if (unknown.length) REPORT.warnings.push(`${key}: TAS Exchange names not matched to a sheet player (shown as typed until the sheet has them): ${unknown.map(safeName).join(', ')}.`);
   }
   // Each event result gets the sheet name it belongs to ("player"), so the site can match times, replays and inputs.
   for (const [set, evs] of Object.entries(events)) {
@@ -210,7 +211,7 @@ function selftest() {
   assert(!guardDataset('s3', { editions: [], players: [] }, prevS2).take, 'guard: empty sheet');
   assert(guardDataset('s3', { editions: [{ edition: '1', results: { A: 1 } }], players: ['A'] }, { editions: [{ edition: '1', results: { A: 1 }, auto: true }, { edition: '2', results: { A: 1 }, auto: true }], players: ['A'] }).take, 'guard: auto editions may go');
   assert(guardDataset('s3', { editions: [{ edition: '1', results: { A: 0 } }], players: ['A'] }, null).warnings.length === 2, 'guard: bad placement warnings');
-  assert(datasetChanges('s3', prevS2, { editions: [...prevS2.editions, { edition: '3', results: { B: 1 } }], players: ['A', 'B'] }).join('|') === 's3 #3 added|s3 new player: B', 'changes');
+  assert(datasetChanges('s3', prevS2, { editions: [...prevS2.editions, { edition: '3', results: { B: 1 } }], players: ['A', 'B'] }).join('|') === 's3 #3 added|s3 new player: `B`', 'changes');
   assert(MAP_SEARCH.s3.name.test('SpeedTAS 3 #4') && MAP_SEARCH.s3.name.test('SpeedTAS S3 #12') && !MAP_SEARCH.s3.name.test('SpeedTAS 2 #3') && !MAP_SEARCH.s3.name.test('SpeedTAS 30 #3'), 'S3 map names');
   const sched = readSchedule(`s3: {label: 'Season 3', short: 'S3', bestOf: 9, editions: 12, start: '2027-02-06'}\n const SCHEDULE_BREAKS = ['2027-02-20'];\n const EDITION_HOUR_LISBON = 18;`);
   assert(sched && sched.total === 12 && sched.start === '2027-02-06' && sched.breaks[0] === '2027-02-20' && sched.hour === 18, 'schedule parse');
@@ -221,6 +222,90 @@ function selftest() {
   assert(validTm2020Script('0 seed 31893439\n0 accel 1\n280 steer 1\n290 steer -9\n300 steer left\n500 flags 2\n900 respawn\n'), 'tm2020 script ok');
   assert(!validTm2020Script('0 steer -55685\n0 press up\n0.01 steer 58323\n'), 'tmnf script is not tm2020');
   assert(!validTm2020Script('0 seed 5\n'), 'seed only');
+}
+
+/* Robot logic with mocked fetches (no network): retries, event scan, hidden results, maps, decoder, report text. */
+async function selftestRobot() {
+  const assert = (c, m) => { if (!c) throw new Error('selftest: ' + m); };
+  const realFetch = globalThis.fetch;
+  const saved = JSON.stringify(REPORT);
+  try {
+    // HTTP: timeout on every request; 429/503 retried once after Retry-After (a minute at most).
+    assert(retryAfterMs('3') === 3000 && retryAfterMs(null) === 2000 && retryAfterMs(new Date(Date.now() + 5000).toUTCString()) > 3000, 'retry-after');
+    let calls = [];
+    const reply = (status, headers = {}, body = '') => new Response(body, { status, headers });
+    globalThis.fetch = async (url, opts) => { calls.push(opts); return calls.length === 1 ? reply(429, { 'retry-after': '0' }) : reply(200, {}, 'ok'); };
+    let res = await get('https://example.invalid/');
+    assert(res.status === 200 && calls.length === 2 && calls[0].signal instanceof AbortSignal && calls[0].headers['User-Agent'], 'get: 429 retried once, with timeout');
+    calls = [];
+    globalThis.fetch = async (url, opts) => { calls.push(opts); return reply(503, { 'retry-after': '0' }); };
+    res = await get('https://example.invalid/');
+    assert(res.status === 503 && calls.length === 2, 'get: only one retry');
+    calls = [];
+    globalThis.fetch = async (url, opts) => { calls.push(opts); return reply(429, { 'retry-after': '3600' }); };
+    res = await get('https://example.invalid/');
+    assert(res.status === 429 && calls.length === 1, 'get: long Retry-After is not waited for');
+    globalThis.fetch = realFetch;
+
+    // Hidden results: old "checks" entries get a fresh window; re-read for 14 days after first seen, then left alone.
+    const now = new Date('2026-12-17T12:00:00Z');
+    const old = { s2: { '13': { id: 55, title: 'SpeedTAS Season2 #13', results: [], checks: 4 }, '1': { id: 40, title: 'x', results: [{ pos: 1 }], checks: 1 } } };
+    migrateEventState(old, now);
+    assert(old.s2['13'].firstSeen === '2026-12-17' && !('checks' in old.s2['13']) && !('checks' in old.s2['1']) && !old.s2['1'].firstSeen, 'migrate checks');
+    assert(wantsResults({ results: [], firstSeen: '2026-12-04' }, now) && !wantsResults({ results: [], firstSeen: '2026-12-02' }, now) && !wantsResults({ results: [{}] }, now), 'retry window');
+
+    // Event scan: errors (5xx, 403, network) are remembered and retried; ids are only passed when they answered 200/404.
+    const page = (title, rows = '') => `<title>${title} | TMTAS Exchange</title><table>${rows}</table>`;
+    const row = '<tr><td>#1</td><td>Rio</td><td>20.43</td></tr><tr><td>2</td><td>Sneak</td><td>20.50</td></tr>';
+    let site = { 300: page('SpeedTAS S3 #1'), 301: { error: 503 }, 302: page('SpeedTAS S3 #2', row), 303: { error: 403 } };
+    const fetchPage = async (id) => { const p = site[id]; return p === undefined ? { missing: true } : typeof p === 'string' ? { html: p } : p; };
+    const state = { titles: { 300: 'SpeedTAS S3 #1' }, pages: {} };
+    const events = { s3: { '1': { id: 300, title: 'SpeedTAS S3 #1', results: [], firstSeen: '2026-12-10' } } };
+    site[300] = page('SpeedTAS S3 #1', row);
+    await updateEvents(state, events, { fetchPage, now });
+    assert(state.retry[301] === 1 && state.retry[303] === 1 && state.titles[302] === 'SpeedTAS S3 #2' && !state.titles[301], 'scan: errored ids remembered');
+    assert(events.s3['1'].results.length === 2 && !events.s3['1'].firstSeen && events.s3['2'].results.length === 2, 'scan: hidden results re-read');
+    site = { 300: site[300], 301: page('SpeedTAS S3 #3', row), 302: site[302], 303: undefined };
+    state.pages = {};
+    await updateEvents(state, events, { fetchPage, now });
+    assert(state.titles[301] === 'SpeedTAS S3 #3' && !Object.keys(state.retry).length && events.s3['3'].id === 301, 'scan: retried ids picked up');
+    const refused = async () => ({ error: 403 });
+    let threw = '';
+    await updateEvents({ titles: { 300: 'x' }, pages: {} }, {}, { fetchPage: refused, now }).catch((e) => { threw = e.message; });
+    assert(/refused every request/.test(threw), 'scan: all 403 flagged');
+
+    // Maps: a TAS Exchange outage keeps the previous TAS records; look-alike maps by other authors are skipped.
+    const track = (id, name, author) => ({ TrackId: id, TrackName: name, Authors: [{ User: { Name: author } }], HasThumbnail: false });
+    globalThis.fetch = async () => reply(200, {}, JSON.stringify({ Results: [track(5, 'SpeedTAS 3 #1', 'imposter'), track(9, 'SpeedTAS 3 #1', 'kristian55'), track(7, 'SpeedTAS 3 #2', 'Kristian55')], More: false }));
+    const prevMaps = { s1: { '1': { tmx: 1, name: 'SpeedTAS #1', tas: { track: 11, time: '9.99', by: 'Rio' } } }, tm20: { '1': { name: 'SpeedTAS #1', tas: { track: 3 } } } };
+    const maps = await updateMaps(prevMaps, { fetchTas: async () => { throw new Error('HTTP 502'); }, fetchPackFn: async (pack) => (pack === MAP_PACKS.s1 ? [track(1, 'SpeedTAS #1', 'kristian55')] : []) });
+    assert(maps.s1['1'].tas && maps.s1['1'].tas.time === '9.99' && maps.tm20['1'].tas.track === 3, 'maps: TAS records kept on outage');
+    assert(maps.s3['1'].tmx === 9 && maps.s3['2'].tmx === 7 && REPORT.warnings.some((w) => /skipped `SpeedTAS 3 #1` by `imposter`/.test(w)), 'maps: S3 author filter');
+    const tm20 = await updateMaps({}, { fetchTas: async () => [{ tmx_exchange: 'tm2020', track_name: 'SpeedTAS #5', track_author: 'someone' }, { tmx_exchange: 'tm2020', track_name: 'SpeedTAS #5', track_author: 'kristiano55', tas_time: '1.00', track_id: 8 }], fetchPackFn: async () => [] });
+    assert(tm20.tm20['5'].tas.track === 8 && tm20.tm20['5'].authors[0] === 'kristiano55', 'maps: TM2020 author filter');
+    assert(byExpectedAuthor(['Kristian55'], ['kristian55']) && !byExpectedAuthor(['x'], ['kristian55']) && byExpectedAuthor([], null), 'author match');
+    globalThis.fetch = realFetch;
+
+    // TM2020 decoder: recorded on first sight, not run when it changes unless trusted.
+    const first = checkDecoder('export { a as decodeTm2020Inputs }', null);
+    assert(first.run && first.record.sha256.length === 64, 'decoder: first');
+    assert(checkDecoder('export { a as decodeTm2020Inputs }', first.record).run && !checkDecoder('export { a as decodeTm2020Inputs }', first.record).record, 'decoder: same');
+    const changed = checkDecoder('evil()', first.record);
+    assert(!changed.run && /changed/.test(changed.problem), 'decoder: changed is not run');
+    assert(checkDecoder('evil()', first.record, true).run, 'decoder: trusted');
+
+    // Run report: names can't mention, link or inject HTML.
+    assert(safeName('@everyone [x](y) <b>`') === '`everyone x(y) b`', 'safe names');
+    // Link previews: no emoji, and "$" in a name survives the meta tag update.
+    const og = await import('./og-image.mjs');
+    const d = og.descriptionFor({ info: { label: 'Season 2' }, ranked: [{ name: 'A$1', points: 9 }, { name: 'B', points: 5 }], editionsRun: 2, final: true });
+    assert(/^Season 2 final standings: 1st A\$1 9, 2nd B 5\./.test(d) && !/\p{Extended_Pictographic}/u.test(d), 'og description');
+    const meta = og.applyMeta('<meta property="og:description" content="old"><meta name="twitter:description" content="old">', { img: 'i', site: 's', description: 'P$1 $& $$' });
+    assert(meta === '<meta property="og:description" content="P$1 $&amp; $$"><meta name="twitter:description" content="P$1 $&amp; $$">', 'og meta replacer');
+  } finally {
+    globalThis.fetch = realFetch;
+    Object.assign(REPORT, JSON.parse(saved));
+  }
   console.log('selftest ok');
 }
 
@@ -238,7 +323,7 @@ async function probeMaps() {
 const isCli = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (!isCli) { /* imported: functions only */ }
-else if (process.argv.includes('--selftest')) selftest();
+else if (process.argv.includes('--selftest')) { selftest(); selftestRobot().catch((err) => { console.error(err); process.exit(1); }); }
 else if (process.argv.includes('--probe-maps')) probeMaps().catch((err) => { console.error(err); process.exit(1); });
 else if (process.argv.includes('--relink-videos')) relinkVideos();
 else if (process.argv.includes('--probe-tm20')) (async () => {
@@ -247,6 +332,15 @@ else if (process.argv.includes('--probe-tm20')) (async () => {
   const res = await get(`https://tmtas.exchange/events/${event}/replays/${replay}/download`);
   const { text } = await (await tm2020Decoder())(await res.arrayBuffer());
   console.log(`probe tm20 ${replay}: valid=${validTm2020Script(text)} lines=${text.trim().split('\n').length}\n${text.split('\n').slice(0, 6).join('\n')}`);
+})().catch((err) => { console.error(err); process.exit(1); });
+else if (process.argv.includes('--probe-event')) (async () => {
+  // --probe-event <eventId>: prints what an event page says about who made the event (to decide whether the robot can
+  // check the host before importing). Writes nothing.
+  const id = process.argv[process.argv.indexOf('--probe-event') + 1];
+  const res = await get(`https://tmtas.exchange/events/${id}`);
+  const html = await res.text();
+  const hints = [...html.matchAll(/[^<>]{0,80}(?:host|organi[sz]|created|creator|owner|by\s*<)[^<>]{0,80}(?:<[^>]*>[^<>]{0,60}){0,2}/gi)].map((m) => m[0].replace(/\s+/g, ' ').trim()).slice(0, 20);
+  console.log(`probe event ${id}: HTTP ${res.status}, title "${extractTitle(html)}"\n${hints.join('\n') || '(no host/creator wording found)'}`);
 })().catch((err) => { console.error(err); process.exit(1); });
 else if (process.argv.includes('--index-inputs')) writeInputsIndex().then((n) => console.log(`inputs index: ${n} replays`));
 else main().catch((err) => { console.error(err); process.exit(1); });

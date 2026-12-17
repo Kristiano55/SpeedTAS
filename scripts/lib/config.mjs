@@ -27,20 +27,31 @@ export const EVENT_LOOKAHEAD = 15;
 export const RESULT_RECHECKS = 12;
 
       // most event pages re-read per run for results that were still hidden
-export const MAX_CHECKS_PER_EVENT = 4;
+export const RESULT_RETRY_DAYS = 14;
 
-  // an event whose times stay hidden is given up on after this many reads
+  // an event whose times stay hidden is re-read on every run for this many days after it was first seen
+export const EVENT_RETRY_MAX = 10;
+
+  // an event id that errored (5xx, 429, 403, network) is retried on later runs, at most this many times
 export const REPLAY_BACKFILL = 50;
 
       // most older events re-read per run to pick up their replay ids
 export const INPUT_FETCHES = 120;
 
        // most input files downloaded per run (the backlog spreads over a few runs)
+export const INPUT_PAUSE_MS = 250;
+
+  // pause before each input download, to go easy on TAS Exchange
 export const AUTO_IMPORT = { s3: 's3', tm20: 'tm20' };
 
 export const MAP_PACKS = { s1: 11621132, s2: 13122890 };
 
-export const MAP_SEARCH = { s3: { query: 'SpeedTAS 3', name: /^\s*SpeedTAS\s*(?:S(?:eason)?\s*)?3\s*#\s*0*(\d+)\b/i } };
+/* Who uploads the official maps (every Season 1 and 2 map on TMX lists kristian55; every TM2020 map on TAS Exchange is by
+   kristiano55). A map found by name search whose authors don't include one of these is skipped and reported, so a
+   look-alike upload can't take an edition's place. Add a name here if a guest builds an official map. */
+export const MAP_AUTHORS = { tmnf: ['kristian55'], tm20: ['kristiano55'] };
+
+export const MAP_SEARCH = { s3: { query: 'SpeedTAS 3', name: /^\s*SpeedTAS\s*(?:S(?:eason)?\s*)?3\s*#\s*0*(\d+)\b/i, authors: MAP_AUTHORS.tmnf } };
 
 export const MAP_SEASONS = [...new Set([...Object.keys(MAP_PACKS), ...Object.keys(MAP_SEARCH)])];
 

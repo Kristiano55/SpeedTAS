@@ -402,12 +402,13 @@ Used by: Players & profiles, History & editions
 
 scripts/update-data.mjs is the run order (sheets, events, auto-import, inputs, maps, avatars, videos, missing-results check, report), the self-test and the command line; the parts live in scripts/lib/. Run by GitHub Actions. A source that fails keeps its previous file.
 
-Good to know: npm test runs the offline self-test. --probe-maps and --probe-tm20 <event> <replay> test TMX search and the TM2020 decoder without saving.
+Good to know: npm test runs the offline self-test (parsers plus the robot logic with mocked fetches). --probe-maps, --probe-tm20 <event> <replay> and --probe-event <event> test TMX search, the TM2020 decoder and an event page without saving. --trust-decoder accepts a changed TM2020 decoder.
 
-- `scripts/update-data.mjs` lines 1–252:
-  - `main` 36 — one full data run
-  - `selftest` 174 — offline parser tests
-  - `probeMaps` 228 — tests the TMX name search
+- `scripts/update-data.mjs` lines 1–346:
+  - `main` 37 — one full data run
+  - `selftest` 175 — offline parser tests
+  - `selftestRobot` 228
+  - `probeMaps` 313 — tests the TMX name search
 
 Uses: Outside services
 Used by: GitHub Actions
@@ -416,16 +417,17 @@ Used by: GitHub Actions
 
 config.mjs lists every source and limit (sheets, TAS Exchange event sets, TMX packs, map search, auto-import); sheets.mjs reads the Google Sheets like the Worker does; common.mjs has the shared HTTP and file helpers and the run report.
 
-- `scripts/lib/config.mjs` lines 1–50
+- `scripts/lib/config.mjs` lines 1–61
 - `scripts/lib/sheets.mjs` lines 1–73:
   - `buildDatasetFromGrid` 5
   - `parseCsvGrid` 30
   - `parseGvizText` 47
   - `fetchSheet` 61 — reads one Google Sheet
-- `scripts/lib/common.mjs` lines 1–27:
-  - `get` 9
-  - `readJson` 16
-  - `writeJsonIfChanged` 21
+- `scripts/lib/common.mjs` lines 1–58:
+  - `retryAfterMs` 14
+  - `get` 23 — HTTP request with timeout and one 429/503 retry
+  - `readJson` 47
+  - `writeJsonIfChanged` 52
 
 Uses: Outside services
 
@@ -433,13 +435,15 @@ Uses: Outside services
 
 Finds every SpeedTAS event on TAS Exchange with its results, times and replay ids; matches entrant names to sheet players and auto-imports Season 3 / TM2020 results before they're in the sheet.
 
-Good to know: Event names must look like "SpeedTAS S3 #4" or "SpeedTAS Season 3 #4" to be recognised.
+Good to know: Event names must look like "SpeedTAS S3 #4" or "SpeedTAS Season 3 #4" to be recognised. Event ids that errored (5xx, 429, 403, network) are retried on later runs; events with hidden times are re-read for 14 days after first seen (firstSeen in data/events.json).
 
-- `scripts/lib/events.mjs` lines 1–99:
+- `scripts/lib/events.mjs` lines 1–148:
   - `extractTitle` 8
   - `parseEventResults` 14
-  - `fetchEventPage` 29
-  - `updateEvents` 38 — scans TAS Exchange events
+  - `fetchEventPage` 31
+  - `migrateEventState` 44
+  - `wantsResults` 58
+  - `updateEvents` 64 — scans TAS Exchange events
 - `scripts/lib/names.mjs` lines 1–73:
   - `oneLetterApart` 7
   - `learnAliases` 14 — learns name spellings
@@ -452,17 +456,18 @@ Uses: Outside services
 
 TMNF inputs as TMInterface scripts from the replay API. TM2020 inputs from the event's replay download, decoded with TAS Exchange's own extractor in a locked-down process, with the seed.
 
-Good to know: TMNF and TM2020 replays are numbered separately on TAS Exchange; never mix them. --probe-tm20 <event> <replay> tests one.
+Good to know: TMNF and TM2020 replays are numbered separately on TAS Exchange; never mix them. --probe-tm20 <event> <replay> tests one. The decoder's SHA-256 is kept in data/tm2020-decoder.json; a changed decoder isn't run until the workflow is started with "trust the new TM2020 decoder".
 
-- `scripts/lib/inputs.mjs` lines 1–151:
-  - `inputsToScript` 7 — TMNF inputs to TMInterface text
-  - `findTm2020Decoder` 16 — finds TAS Exchange's TM2020 extractor
-  - `tm2020Decoder` 31 — runs it in a locked-down process
-  - `validTm2020Script` 69
-  - `tm2020ScriptProblem` 72 — why a TM2020 script is rejected
-  - `saveTm2020Inputs` 80 — decodes and saves TM2020 inputs
-  - `saveInputs` 105 — saves TMNF inputs, then TM2020
-  - `writeInputsIndex` 143
+- `scripts/lib/inputs.mjs` lines 1–173:
+  - `inputsToScript` 8 — TMNF inputs to TMInterface text
+  - `findTm2020Decoder` 17 — finds TAS Exchange's TM2020 extractor
+  - `checkDecoder` 37 — refuses a changed TM2020 decoder
+  - `tm2020Decoder` 45 — runs it in a locked-down process
+  - `validTm2020Script` 89
+  - `tm2020ScriptProblem` 92 — why a TM2020 script is rejected
+  - `saveTm2020Inputs` 100 — decodes and saves TM2020 inputs
+  - `saveInputs` 126 — saves TMNF inputs, then TM2020
+  - `writeInputsIndex` 165
 
 Uses: Outside services
 
@@ -470,13 +475,16 @@ Uses: Outside services
 
 Map details from the TMX packs (S1, S2) or by name search ("SpeedTAS 3 #N"), TAS records, and map pictures saved to data/thumbs.
 
-- `scripts/lib/maps.mjs` lines 1–132:
+Good to know: S3 TMX maps and TM2020 maps only count when uploaded by an author in MAP_AUTHORS (scripts/lib/config.mjs). A TAS Exchange outage keeps the previous TAS records.
+
+- `scripts/lib/maps.mjs` lines 1–154:
   - `editionFromMapName` 8
   - `fetchPack` 13
-  - `searchTracks` 28 — finds maps on TMX by name
-  - `fetchTasTracks` 45
-  - `updateMaps` 57 — map details and TAS records
-  - `saveThumbs` 107 — downloads map pictures
+  - `byExpectedAuthor` 28
+  - `searchTracks` 39 — finds maps on TMX by name
+  - `fetchTasTracks` 58
+  - `updateMaps` 70 — map details and TAS records
+  - `saveThumbs` 129 — downloads map pictures
 
 Uses: Outside services
 
@@ -498,6 +506,8 @@ Uses: Outside services
 
 Refuses sheet data that would lose editions, warns about odd placements, spots a missing Saturday edition, and writes the run report and commit message.
 
+Good to know: Names in the run report (it becomes a GitHub issue) go through safeName: no @, [ ], < >, shown as code.
+
 - `scripts/lib/guard.mjs` lines 1–70:
   - `guardDataset` 8 — refuses data that loses editions
   - `datasetChanges` 30 — what changed, for the report
@@ -509,27 +519,28 @@ Uses: Config & seasons
 
 ### Link previews
 
-Pictures and pages Discord shows when a link is shared: the site's top-10 image and one share page per player, edition and season, plus the sitemap.
+Pictures and pages Discord shows when a link is shared: the site's top-10 image and one share page per player, edition and season. The sitemap lists only the site itself (share pages redirect).
 
 Good to know: share-pages.mjs opens the site in headless Chromium and draws each card with the site's own code. Bump DESIGN to redraw all.
 
-- `scripts/og-image.mjs` lines 1–134:
-  - `standings` 24
-  - `svgFor` 45
-  - `pickSeason` 87
-  - `descriptionFor` 97
-  - `updateIndex` 104
-  - `main` 119 — one full data run
-- `scripts/share-pages.mjs` lines 1–304:
-  - `gather` 61 — collects standings from the site
-  - `shoot` 91 — screenshots one card
-  - `playerCard` 123
-  - `editionCard` 138
-  - `seasonCard` 156
-  - `fill` 171
-  - `sharePage` 182 — share page HTML
-  - `emit` 224 — writes one share page
-  - `prune` 287 — removes pages that no longer exist
+- `scripts/og-image.mjs` lines 1–146:
+  - `standings` 25
+  - `svgFor` 46
+  - `pickSeason` 88
+  - `descriptionFor` 100
+  - `applyMeta` 109
+  - `updateIndex` 121
+  - `main` 129 — one full data run
+- `scripts/share-pages.mjs` lines 1–312:
+  - `gather` 62 — collects standings from the site
+  - `shoot` 92 — screenshots one card
+  - `playerCard` 128
+  - `editionCard` 143
+  - `seasonCard` 161
+  - `fill` 176
+  - `sharePage` 187 — share page HTML
+  - `emit` 229 — writes one share page
+  - `prune` 294 — removes pages that no longer exist
 
 Uses: Stats engine, Data files
 Used by: Sharing, GitHub Actions
@@ -554,7 +565,7 @@ Used by: GitHub Actions
 
 update-data.yml: Saturday every 30 min, Sunday, Wednesday; fetch, previews, test, publish, open or close the data-update issue. site-check.yml: on every push.
 
-Good to know: "Run workflow" has options: sheets only, allow removals, rebuild share pages.
+Good to know: "Run workflow" has options: sheets only, allow removals, rebuild share pages, trust the new TM2020 decoder. The token only reaches the push and issue steps; actions and npm packages are pinned. The Wednesday run also re-enables the workflow so GitHub's 60-day inactivity rule never switches the schedule off.
 
 - .github/workflows/update-data.yml
 - .github/workflows/site-check.yml

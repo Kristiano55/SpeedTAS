@@ -1,7 +1,7 @@
 // scripts/lib/guard.mjs — Guard against bad sheet data, missing-results check, run report and commit message.
 // Part of scripts/update-data.mjs (see the top of that file for what a run does).
 import { writeFile } from 'node:fs/promises';
-import { REPORT } from './common.mjs';
+import { REPORT, cleanText, safeName } from './common.mjs';
 
 export const ARCHIVE_SEASONS = ['s1', 's2'];
 
@@ -12,16 +12,16 @@ export function guardDataset(key, fresh, prev, allowRemovals = false) {
   const gone = prevSheet.map((e) => e.edition).filter((ed) => !freshLabels.has(ed));
   if (!allowRemovals) {
     if (prevSheet.length && !fresh.editions.length) problems.push(`${key}: the sheet came back empty; kept the previous data.`);
-    else if (gone.length) problems.push(`${key}: the sheet no longer has edition(s) ${gone.join(', ')}; kept the previous data. If that was on purpose, run the workflow with "allow removals".`);
+    else if (gone.length) problems.push(`${key}: the sheet no longer has edition(s) ${gone.map(cleanText).join(', ')}; kept the previous data. If that was on purpose, run the workflow with "allow removals".`);
     else if (ARCHIVE_SEASONS.includes(key) && fresh.editions.length < prevSheet.length) problems.push(`${key}: finished season shrank from ${prevSheet.length} to ${fresh.editions.length} editions; kept the previous data.`);
   }
   const seen = new Set();
   fresh.editions.forEach((e) => {
-    if (seen.has(e.edition)) warnings.push(`${key}: edition ${e.edition} appears twice in the sheet.`);
+    if (seen.has(e.edition)) warnings.push(`${key}: edition ${cleanText(e.edition)} appears twice in the sheet.`);
     seen.add(e.edition);
     const bad = Object.entries(e.results).filter(([, p]) => !Number.isInteger(p) || p < 1).map(([n]) => n);
-    if (bad.length) warnings.push(`${key} edition ${e.edition}: placement that isn't a whole number 1 or more for ${bad.join(', ')}.`);
-    if (!Object.values(e.results).includes(1)) warnings.push(`${key} edition ${e.edition}: nobody is in 1st place.`);
+    if (bad.length) warnings.push(`${key} edition ${cleanText(e.edition)}: placement that isn't a whole number 1 or more for ${bad.map(safeName).join(', ')}.`);
+    if (!Object.values(e.results).includes(1)) warnings.push(`${key} edition ${cleanText(e.edition)}: nobody is in 1st place.`);
   });
   return { take: !problems.length, problems, warnings };
 }
@@ -32,10 +32,10 @@ export function datasetChanges(key, prev, next) {
   const before = Object.fromEntries(((prev && prev.editions) || []).map((e) => [e.edition, e]));
   const added = next.editions.filter((e) => !before[e.edition]);
   const changed = next.editions.filter((e) => before[e.edition] && JSON.stringify(before[e.edition].results) !== JSON.stringify(e.results));
-  if (added.length) out.push(`${key} #${added.map((e) => e.edition + (e.auto ? ' (auto)' : '')).join(', #')} added`);
-  if (changed.length) out.push(`${key} #${changed.map((e) => e.edition).join(', #')} updated`);
+  if (added.length) out.push(`${key} #${added.map((e) => cleanText(e.edition) + (e.auto ? ' (auto)' : '')).join(', #')} added`);
+  if (changed.length) out.push(`${key} #${changed.map((e) => cleanText(e.edition)).join(', #')} updated`);
   const known = new Set((prev && prev.players) || []), fresh = next.players.filter((n) => !known.has(n));
-  if (prev && fresh.length) out.push(`${key} new player${fresh.length > 1 ? 's' : ''}: ${fresh.join(', ')}`);
+  if (prev && fresh.length) out.push(`${key} new player${fresh.length > 1 ? 's' : ''}: ${fresh.map(safeName).join(', ')}`);
   return out;
 }
 

@@ -55,6 +55,7 @@ await page.addInitScript(() => {
 });
 
 const slugify = (name) => String(name).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'player';
+const PLACE_WORDS = ['1st', '2nd', '3rd']; // plain words, no medal emoji, in preview texts
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /* ---------- gather everything from the site ---------- */
@@ -104,7 +105,11 @@ async function shoot(html, file) {
     return { complete: loaded >= wanted };
   }, html);
   await mkdir(dirname(file), { recursive: true });
-  await (await page.$('#shareStage')).screenshot({ path: file, type: 'jpeg', quality: 82 });
+  // Written only when the bytes differ, so redrawing a card that didn't change (e.g. one whose avatar still won't
+  // load) adds nothing to the repo.
+  const jpg = await (await page.$('#shareStage')).screenshot({ type: 'jpeg', quality: 82 });
+  const old = await readFile(file).catch(() => null);
+  if (!old || !old.equals(jpg)) await writeFile(file, jpg);
   return result.complete;
 }
 const frame = (inner, { label, accent }) => `
@@ -245,6 +250,8 @@ for (const game of ['tmnf', 'tm20']) {
   const theme = await page.evaluate(() => ({ accent: getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#e9fb59' }));
   const prefix = game === 'tm20' ? 'share/tm20' : 'share', hashGame = game === 'tm20' ? '#/tm20' : '#';
   index[game] = {};
+  // While Season 3 has no results the home page shows Season 2's final standings; that is where its share page goes.
+  const offSeason = game === 'tmnf' && !seasons.some((s) => s.key === 's3');
   for (const s of seasons) {
     if (game === 'tmnf') await page.evaluate((k) => setSeasonTheme(k), s.key);
     const th = game === 'tm20' ? theme : await page.evaluate(() => ({ accent: getComputedStyle(document.body).getPropertyValue('--accent').trim() }));
@@ -255,9 +262,9 @@ for (const game of ['tmnf', 'tm20']) {
     // season table
     const top3 = s.players.slice(0, 3);
     await emit(`${prefix}/s/${s.key}`, {
-      target: `${SITE}${game === 'tm20' ? '#/tm20' : s.key === 's3' ? '#/' : `#/players/${s.key}`}`,
+      target: `${SITE}${game === 'tm20' ? '#/tm20' : s.key === 's3' || (offSeason && s.key === 's2') ? '#/' : `#/players/${s.key}`}`,
       title: `${s.label} standings · SpeedTAS`,
-      description: `${['🥇', '🥈', '🥉'].map((m, i) => (top3[i] ? `${m} ${top3[i].name} ${top3[i].points}` : '')).filter(Boolean).join(' · ')} · ${s.editions} editions, ${s.players.length} players. Full table, results, records and rivalries.`,
+      description: `${PLACE_WORDS.map((m, i) => (top3[i] ? `${m} ${top3[i].name} ${top3[i].points}` : '')).filter(Boolean).join(' · ')} · ${s.editions} editions, ${s.players.length} players. Full table, results, records and rivalries.`,
       alt: `${s.label} top 10 standings`, html: seasonCard(s, cardTheme), fillWith: { avatars: s.players.slice(0, 10).map((p) => [p.name, 44]) },
     });
     for (const p of s.players) {
@@ -270,7 +277,7 @@ for (const game of ['tmnf', 'tm20']) {
     }
     for (const e of s.eds) {
       const w = e.podium[0], t1 = w && w.secs;
-      const podium = e.podium.map((r, i) => `${['🥇', '🥈', '🥉'][i]} ${r.name}${r.secs == null ? '' : i === 0 || t1 == null ? ` ${r.secs.toFixed(2)}` : ` +${(r.secs - t1).toFixed(2)}`}`).join(' · ');
+      const podium = e.podium.map((r, i) => `${PLACE_WORDS[i]} ${r.name}${r.secs == null ? '' : i === 0 || t1 == null ? ` ${r.secs.toFixed(2)}` : ` +${(r.secs - t1).toFixed(2)}`}`).join(' · ');
       await emit(`${prefix}/e/${s.key}/${encodeURIComponent(e.edition)}`, {
         target: `${SITE}${hashGame}/edition/${s.key}/${encodeURIComponent(e.edition)}`,
         title: `${s.label} · Edition ${e.edition} · SpeedTAS`,
@@ -299,6 +306,7 @@ await prune('share');
 await mkdir('data/share', { recursive: true });
 await writeFile('data/share/manifest.json', JSON.stringify({ design: DESIGN, pages: nextPages }, null, 1) + '\n');
 await writeFile('data/share/index.json', JSON.stringify(index) + '\n');
-const urls = [{ loc: SITE, lastmod: null }, ...Object.entries(nextPages).map(([p, v]) => ({ loc: `${SITE}${p}/`, lastmod: v.changed }))];
+// Only the site itself: the share pages redirect straight away, so search engines can't index them anyway.
+const urls = [{ loc: SITE, lastmod: null }];
 await writeFile('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
 console.log(`share pages: ${written.size} (${drawn} pictures drawn, ${kept} unchanged, ${incomplete} drawn without some avatars/map pictures, ${removed} removed)`);

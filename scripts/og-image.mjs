@@ -6,6 +6,7 @@
 // Same scoring as the site: TMNF points 10-7-6-5-4-3-2-1, Season 3 counts each player's best 9 of 12.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 
 const OUT = 'data/og';
 // The site's own address, from the repo the Action runs in (SpeedTAS = live site, SpeedTAS-Testing = test copy).
@@ -94,24 +95,33 @@ export async function pickSeason() {
   return { season: 's2', info: SEASONS.s2, ranked: standings(s2, null), editionsRun: s2.editions.length, final: true };
 }
 
-function descriptionFor({ info, ranked, editionsRun, final }) {
+export const PLACE_WORDS = ['1st', '2nd', '3rd'];
+
+export function descriptionFor({ info, ranked, editionsRun, final }) {
   const [a, b, c] = ranked;
   if (!a) return `${info.label} standings, results, records and rivalries for SpeedTAS, the one-hour Trackmania TAS competition.`;
-  const podium = [a, b, c].filter(Boolean).map((p, i) => `${['🥇', '🥈', '🥉'][i]} ${p.name} ${p.points}`).join('  ');
+  const podium = [a, b, c].filter(Boolean).map((p, i) => `${PLACE_WORDS[i]} ${p.name} ${p.points}`).join(', ');
   return `${info.label} ${final ? 'final standings' : `after ${editionsRun} edition${editionsRun === 1 ? '' : 's'}`}: ${podium}. Full table, results, records and rivalries.`;
+}
+
+/* Points the preview tags at the new picture and text. Replacer functions, so a "$" in a player name is kept as
+   typed (a replacement string would read "$1", "$&"... as patterns and break the tag). */
+export function applyMeta(html, { img, site, description }) {
+  const set = (re, value) => (h) => h.replace(re, (_, a, b) => a + value + b);
+  return [
+    set(/(<meta property="og:image" content=")[^"]*(")/, img),
+    set(/(<meta name="twitter:image" content=")[^"]*(")/, img),
+    set(/(<meta property="og:url" content=")[^"]*(")/, site),
+    set(/(<link rel="canonical" href=")[^"]*(")/, site),
+    set(/(<meta property="og:description" content=")[^"]*(")/, esc(description)),
+    set(/(<meta name="twitter:description" content=")[^"]*(")/, esc(description)),
+  ].reduce((h, f) => f(h), html);
 }
 
 async function updateIndex(version, description) {
   const file = 'index.html';
-  let html = await readFile(file, 'utf8');
-  const img = `${SITE}data/og/standings.png?v=${version}`;
-  const before = html;
-  html = html.replace(/(<meta property="og:image" content=")[^"]*(")/, `$1${img}$2`)
-    .replace(/(<meta name="twitter:image" content=")[^"]*(")/, `$1${img}$2`)
-    .replace(/(<meta property="og:url" content=")[^"]*(")/, `$1${SITE}$2`)
-    .replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${SITE}$2`)
-    .replace(/(<meta property="og:description" content=")[^"]*(")/, `$1${esc(description)}$2`)
-    .replace(/(<meta name="twitter:description" content=")[^"]*(")/, `$1${esc(description)}$2`);
+  const before = await readFile(file, 'utf8');
+  const html = applyMeta(before, { img: `${SITE}data/og/standings.png?v=${version}`, site: SITE, description });
   if (html !== before) await writeFile(file, html);
   return html !== before;
 }
@@ -131,4 +141,6 @@ async function main() {
   console.log(`og image: ${pick.info.label}, ${pick.ranked.length} players, version ${version}${changed ? ' (index.html updated)' : ''}`);
 }
 
-if (!process.argv.includes('--no-run')) main().catch((err) => { console.error('og image failed (the site keeps the previous one):', err.message); process.exit(0); });
+// Only draw when run as a script (node scripts/og-image.mjs), never when the self-test imports it.
+const isCli = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isCli && !process.argv.includes('--no-run')) main().catch((err) => { console.error('og image failed (the site keeps the previous one):', err.message); process.exit(0); });

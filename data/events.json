@@ -124,7 +124,6 @@
      "player": "Thoman"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "2": {
@@ -202,7 +201,6 @@
      "player": "Sneak"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "3": {
@@ -301,7 +299,6 @@
      "player": "Lucy"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "4": {
@@ -379,7 +376,6 @@
      "player": "Bedeux"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "5": {
@@ -402,7 +398,6 @@
      "time": "7 February 2026 at 18:57"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "6": {
@@ -459,7 +454,6 @@
      "player": "Bedeux"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "7": {
@@ -551,7 +545,6 @@
      "player": "Oogy749"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "8": {
@@ -622,7 +615,6 @@
      "player": "QQ"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "9": {
@@ -679,7 +671,6 @@
      "player": "NaiCou"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "10": {
@@ -736,7 +727,6 @@
      "player": "QQ"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "11": {
@@ -793,7 +783,6 @@
      "player": "QQ"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "12": {
@@ -871,14 +860,13 @@
      "player": "Oogy749"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "13": {
    "id": 55,
    "title": "SpeedTAS Season2 #13",
    "results": [],
-   "checks": 4
+   "firstSeen": "2026-12-17"
   },
   "14": {
    "id": 67,
@@ -969,7 +957,6 @@
      "player": "Kim"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "15": {
@@ -1082,7 +1069,6 @@
      "player": "Fabi"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "16": {
@@ -1188,7 +1174,6 @@
      "player": "Felipe"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "17": {
@@ -1273,7 +1258,6 @@
      "player": "QQ"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "18": {
@@ -1379,7 +1363,6 @@
      "player": "NicoReborn"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "19": {
@@ -1443,7 +1426,6 @@
      "player": "NicoReborn"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "20": {
@@ -1528,7 +1510,6 @@
      "player": "Caleb"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "21": {
@@ -1592,7 +1573,6 @@
      "player": "Fabi"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "22": {
@@ -1691,7 +1671,6 @@
      "player": "NicoReborn"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "23": {
@@ -1783,7 +1762,6 @@
      "player": "Midnight"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "24": {
@@ -1868,7 +1846,6 @@
      "player": "MigthBeJoe"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "25": {
@@ -1939,7 +1916,6 @@
      "player": "Kram"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "26": {
@@ -2010,7 +1986,6 @@
      "player": "NicoReborn"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "27": {
@@ -2088,7 +2063,6 @@
      "player": "Exix"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "28": {
@@ -2159,7 +2133,6 @@
      "player": "Midnight"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "29": {
@@ -2172,7 +2145,6 @@
      "time": "25 July 2026 at 18:02"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "30": {
@@ -2236,7 +2208,6 @@
      "player": "Exix"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "33": {
@@ -2307,7 +2278,6 @@
      "player": "Oogy749"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "34": {
@@ -2385,7 +2355,6 @@
      "player": "Febstone"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "35": {
@@ -2442,7 +2411,6 @@
      "player": "Oogy749"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "36": {
@@ -2506,7 +2474,6 @@
      "player": "NicoReborn"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "37": {
@@ -2556,7 +2523,6 @@
      "player": "Bedeux"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "38": {
@@ -2606,7 +2572,6 @@
      "player": "Gorgman"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "39": {
@@ -2684,7 +2649,6 @@
      "player": "Febstone"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "40": {
@@ -2748,7 +2712,6 @@
      "player": "NicoReborn"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "41": {
@@ -2826,7 +2789,6 @@
      "player": "NicoReborn"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "42": {
@@ -2897,7 +2859,6 @@
      "player": "Oogy749"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "43": {
@@ -2975,7 +2936,6 @@
      "player": "Febstone"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "44": {
@@ -3025,14 +2985,13 @@
      "player": "Gorgman"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "45": {
    "id": 265,
    "title": "SpeedTAS Season2 #45 Finale",
    "results": [],
-   "checks": 4
+   "firstSeen": "2026-12-17"
   }
  },
  "tm20": {
@@ -3188,7 +3147,6 @@
      "player": "Dinoob"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "2": {
@@ -3280,7 +3238,6 @@
      "player": "NicoReborn"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "3": {
@@ -3392,7 +3349,6 @@
      "player": "NicoReborn"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   },
   "4": {
@@ -3484,7 +3440,6 @@
      "player": "jicbo"
     }
    ],
-   "checks": 1,
    "replaysChecked": true
   }
  },

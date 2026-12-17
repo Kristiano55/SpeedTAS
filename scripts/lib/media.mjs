@@ -1,6 +1,6 @@
 // scripts/lib/media.mjs — Discord avatars via the Worker, YouTube uploads linked to editions.
 // Part of scripts/update-data.mjs (see the top of that file for what a run does).
-import { OUT, UA, get, readJson, writeJson } from './common.mjs';
+import { OUT, get, readJson, writeJson } from './common.mjs';
 import { stripTags } from './events.mjs';
 
 export const WORKER = 'https://speedtas-api.kristianogeorgiev652.workers.dev';
@@ -71,7 +71,7 @@ export async function fetchChannelList() {
   const key = (page.match(/"INNERTUBE_API_KEY":"([^"]+)"/) || [])[1], version = (page.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/) || [])[1];
   let token = (JSON.stringify(initial).match(/"continuationCommand":\{"token":"([^"]+)"/) || [])[1];
   for (let i = 0; token && key && i < 10; i++) {
-    const res = await fetch(`https://www.youtube.com/youtubei/v1/browse?key=${key}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': UA }, body: JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: version } }, continuation: token }) });
+    const res = await get(`https://www.youtube.com/youtubei/v1/browse?key=${key}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: version } }, continuation: token }) });
     if (!res.ok) break;
     const j = await res.json();
     collectVideos(j, found);

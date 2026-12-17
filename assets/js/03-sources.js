@@ -347,6 +347,7 @@
     /* Winning time of every edition of a season: replay-backed times first, then the Discord posts. */
     function winnerTimes(seasonKey, data) {
       return Promise.all([repoEvents(), GAME === 'tmnf' ? postedTimes() : Promise.resolve({})]).then(([events, posted]) => {
+        events = events || {}; posted = posted || {}; // either file may be missing (null): then no times, still every map
         const evs = events[eventKeyFor(seasonKey)] || {}, out = {};
         data.editions.forEach(ed => {
           const winner = Object.entries(ed.results).sort((a, b) => a[1] - b[1])[0];
@@ -361,7 +362,9 @@
     function renderMaps(seasonKey = viewKey()) {
       setSeasonTheme(seasonKey);
       main.innerHTML = `<div class="loader"><div class="spinner"></div> Loading maps…</div>`;
+      const live = renderTicket();
       loadSeasonData(seasonKey).then(data => Promise.all([repoMaps(), winnerTimes(seasonKey, data)]).then(([all, wins]) => {
+        if (!live()) return;
         const E = escapeHtml, maps = all[mapKeyFor(seasonKey)] || {}, base = GAME === 'tm20' ? '#/tm20' : '#';
         const eds = [...data.editions].reverse();
         const known = eds.filter(ed => maps[ed.edition]).length, withTas = eds.filter(ed => maps[ed.edition] && maps[ed.edition].tas).length;
@@ -385,7 +388,7 @@
           ${progressHTML(recordProgress(map, w.secs))}</div></a>`;
     }).join('')}</div>`;
         main.querySelectorAll('[data-maps-season]').forEach(btn => btn.addEventListener('click', () => goSeason('/maps/' + btn.dataset.mapsSeason)));
-      })).catch(seasonError);
+      })).catch(err => {if (live()) seasonError(err);});
     }
 
     /* ============ RESULTS POST (copy into Discord) ============ */

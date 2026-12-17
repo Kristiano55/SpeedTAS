@@ -179,6 +179,30 @@
       const title = text ? `${text} · SpeedTAS Stats` : 'SpeedTAS Stats';
       if (document.title !== title) document.title = title;
     }
-    new MutationObserver(() => {prefixLinks(main); syncTitle();}).observe(main, {childList: true, subtree: true});
+    /* After a page change, focus moves to the new page's heading (screen readers announce it, Tab starts there).
+       Pages without an h1 (empty or error states) focus the main area instead. */
+    function focusNewHeading() {
+      if (!FOCUS_HEADING) return;
+      const h = main.querySelector('h1');
+      if (!h && main.querySelector('.loader')) return; // still loading: wait for the real page
+      FOCUS_HEADING = false;
+      if (main.contains(document.activeElement) && document.activeElement !== main) return; // the page already moved focus
+      const target = h || main;
+      target.setAttribute('tabindex', '-1');
+      target.focus({preventScroll: true});
+    }
+    /* One pass per frame however many nodes a render adds. */
+    let domPass = 0;
+    new MutationObserver(() => {
+      if (domPass) return;
+      domPass = requestAnimationFrame(() => {domPass = 0; prefixLinks(main); syncTitle(); focusNewHeading();});
+    }).observe(main, {childList: true, subtree: true});
+    /* "Skip to content" link: moves focus to the page without changing the address (the address is the route). */
+    document.getElementById('skipLink').addEventListener('click', e => {
+      e.preventDefault();
+      const target = main.querySelector('h1') || main;
+      target.setAttribute('tabindex', '-1');
+      target.focus();
+    });
     init();
 

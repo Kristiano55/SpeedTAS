@@ -94,19 +94,22 @@
     <section class="race-records"><div class="head-row"><h2 class="section-title">Race records</h2><span class="head-note">Single editions, from the race times</span></div>
     <div id="raceRecords" class="record-grid"></div></section>`;
       main.querySelectorAll('[data-record-season]').forEach(b => b.addEventListener('click', () => goSeason('/records/' + b.dataset.recordSeason)));
+      const live = renderTicket();
       seasonSource(season).then(data => {
-        const host = document.getElementById('recordContent'); if (!host) return;
+        const host = document.getElementById('recordContent'); if (!host || !live()) return;
         host.innerHTML = recordDefinitions(computeAll(data).ranked).map(recordCard).join('');
         recordSeasons(season).then(raceRecordCards).then(html => {
+          if (!live()) return;
           const races = document.getElementById('raceRecords');
           if (races && html) races.innerHTML = html;
           else if (races) races.closest('.race-records').remove();
         }).catch(err => {
           console.warn('Race records unavailable:', err);
+          if (!live()) return;
           const races = document.getElementById('raceRecords');
           if (races) races.closest('.race-records').remove();
         });
-      }).catch(err => { const host = document.getElementById('recordContent'); if (host) host.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><b>Records unavailable</b>${escapeHtml(err.message)}</div>`; });
+      }).catch(err => { const host = document.getElementById('recordContent'); if (host && live()) host.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><b>Records unavailable</b>${escapeHtml(err.message)}</div>`; });
     }
 
     function rivalryRows(data, minShared = 3) {
@@ -169,8 +172,9 @@
     <section><div class="head-row"><h2 id="rivalryHeading" class="section-title">Closest rivalries</h2><span class="head-note">Even records · repeat races · close finishes</span></div><div id="rivalryContent" class="rivalry-grid"><div class="loader"><div class="spinner"></div> Finding matchups…</div></div></section>`;
       main.querySelectorAll('[data-rival-season]').forEach(b => b.addEventListener('click', () => goSeason('/rivalries/' + b.dataset.rivalSeason)));
       main.querySelectorAll('[data-rival-min]').forEach(b => b.addEventListener('click', () => renderRivalries(season, Number(b.dataset.rivalMin), selectedPlayer)));
+      const live = renderTicket();
       seasonSource(season).then(data => {
-        const host = document.getElementById('rivalryContent'), select = document.getElementById('rivalPlayer'), heading = document.getElementById('rivalryHeading'); if (!host || !select) return;
+        const host = document.getElementById('rivalryContent'), select = document.getElementById('rivalPlayer'), heading = document.getElementById('rivalryHeading'); if (!host || !select || !live()) return;
         const names = computeAll(data).ranked.map(p => p.name);
         select.innerHTML = `<option value="">All players</option>${names.map(name => `<option value="${escapeHtml(name)}" ${name === selectedPlayer ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}`;
         select.addEventListener('change', () => renderRivalries(season, minShared, select.value));
@@ -187,6 +191,6 @@
         };
         if (rows.length) {showUpTo(PAGE); return;}
         host.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><b>No rivalries yet</b>${selectedPlayer ? escapeHtml(selectedPlayer) + ' has not shared ' + minShared + ' races with another player yet.' : 'No pairs have raced together ' + minShared + ' times yet.'}</div>`;
-      }).catch(err => { const host = document.getElementById('rivalryContent'); if (host) host.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><b>Rivalries unavailable</b>${escapeHtml(err.message)}</div>`; });
+      }).catch(err => { const host = document.getElementById('rivalryContent'); if (host && live()) host.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><b>Rivalries unavailable</b>${escapeHtml(err.message)}</div>`; });
     }
 

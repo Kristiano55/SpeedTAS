@@ -1,6 +1,6 @@
     /* ============ ROUTER ============ */
     function currentRoute() {
-      const hash = location.hash.replace(/^#/, '') || '/';
+      const hash = location.hash.replace(/^#/, '').split('?')[0] || '/'; // "#/?utm=x" is the home page
       const parts = hash.split('/').filter(Boolean).map(part => {
         try { return decodeURIComponent(part); } catch (e) { return part; }
       });
@@ -8,7 +8,7 @@
       if (parts[0] === 'tm20') {ROUTE_GAME = 'tm20'; parts.shift();}
       return parts;
     }
-    window.addEventListener('hashchange', () => render()); // render() is defined below
+    window.addEventListener('hashchange', () => {FOCUS_HEADING = true; render();}); // render() is defined below
     /* A page change starts at the top (hash links to non-anchors otherwise keep the old scroll position) */
     window.addEventListener('hashchange', () => window.scrollTo(0, 0));
 
@@ -31,14 +31,19 @@
         if (a.classList.contains('active')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       });
     }
+    /* Every page render gets a number. Async work (season loads, times, maps) checks it is still the newest render
+       before writing into main, so a slow load never paints an old page under a new address. */
     function renderRoute() {
+      const live = newRender();
       document.querySelectorAll('nav a').forEach(a => a.classList.remove('active'));
+      const activate = r => {const a = document.querySelector(`#nav a[data-route="${r}"]`); if (a) a.classList.add('active');};
       setSeasonTheme(null);
       const route = currentRoute();
       if (ROUTE_GAME === 'tm20' && !DATA.tm20) {
         applyTheme('tm20');
         main.innerHTML = `<div class="loader"><div class="spinner"></div> Loading TM2020 data...</div>`;
-        loadTM20().then(() => render()).catch(err => {
+        loadTM20().then(() => {if (live()) render();}).catch(err => {
+          if (!live()) return;
           main.innerHTML = `<div class="empty-state"><b>TM2020 data unavailable</b>${escapeHtml(err.message)}<br><br><button class="btn" id="tm20Retry" type="button">Try again</button></div>`;
           document.getElementById('tm20Retry').addEventListener('click', () => render());
         });
@@ -48,44 +53,52 @@
       if (GAME === 'tm20') {
         if (route[0] === 'videos') {location.hash = '#/tm20'; return;}
         if (!RAW.editions.length) {
-          const active = document.querySelector(`nav a[data-route="/${route[0] || ''}"]`); if (active) active.classList.add('active');
+          activate('/' + (route[0] || ''));
           main.innerHTML = `<div class="empty-state"><b>No TM2020 results yet</b>The first edition will appear here as soon as results are added to the TM2020 sheet.</div>`;
           return;
         }
       }
+      /* "s1", "both" and the like: a season in the address. TM2020 only has its own season (see seasonArg). */
+      const seasonLike = k => isSeasonKey(k) || k === 'all' || k === 'both';
       if (route.length === 0) {
-        document.querySelector('nav a[data-route="/"]').classList.add('active');
+        activate('/');
         renderHome();
       } else if (route[0] === 'players') {
-        document.querySelector('nav a[data-route="/players"]').classList.add('active');
+        activate('/players');
         renderPlayers(seasonArg(route[1], ['both']));
       } else if (route[0] === 'player' && route[1]) {
-        if ((isSeasonKey(route[1]) || route[1] === 'all') && route[2]) renderPlayerProfileEnhanced(route[2], route[1]);
+        activate('/players');
+        if (seasonLike(route[1]) && route[2]) renderPlayerProfileEnhanced(route[2], seasonArg(route[1], ['all']));
         else renderPlayerProfileEnhanced(route[1]);
       } else if (route[0] === 'history') {
-        document.querySelector('nav a[data-route="/history"]').classList.add('active');
+        activate('/history');
         renderHistory(seasonArg(route[1]));
       } else if (route[0] === 'maps') {
-        document.querySelector('nav a[data-route="/maps"]').classList.add('active');
+        activate('/maps');
         renderMaps(seasonArg(route[1]));
       } else if (route[0] === 'records') {
-        document.querySelector('nav a[data-route="/records"]').classList.add('active');
+        activate('/records');
         renderRecords(seasonArg(route[1], ['both']));
       } else if (route[0] === 'rivalries') {
-        document.querySelector('nav a[data-route="/rivalries"]').classList.add('active');
+        activate('/rivalries');
         renderRivalries(seasonArg(route[1], ['both']));
       } else if (route[0] === 'edition' && route[1]) {
-        if (isSeasonKey(route[1]) && route[2]) renderEditionDetail(route[2], route[1]);
+        activate('/history');
+        if (seasonLike(route[1]) && route[2]) renderEditionDetail(route[2], seasonArg(route[1]));
         else renderEditionDetail(route[1]);
       } else if (route[0] === 'versus') {
-        document.querySelector('nav a[data-route="/versus"]').classList.add('active');
-        if (isSeasonKey(route[1]) || route[1] === 'both') renderVersus(route[2], route[3], route[1]); // #/versus/s2 or #/versus/s2/A/B
+        activate('/versus');
+        if (seasonLike(route[1])) renderVersus(route[2], route[3], seasonArg(route[1], ['both'])); // #/versus/s2 or #/versus/s2/A/B
         else renderVersus(route[1], route[2]);
       } else if (route[0] === 'videos') {
-        document.querySelector('nav a[data-route="/videos"]').classList.add('active');
+        activate('/videos');
         renderVideos();
       } else {
-        renderHome();
+        renderNotFound();
       }
     }
-
+    function renderNotFound() {
+      main.innerHTML = `<header class="page-head"><div class="kicker">Error 404</div><h1>Page <em>not found</em></h1>
+        <p>There is no page at this address. The link may be mistyped, or the page has moved.</p></header>
+        <div class="form-row"><a class="btn primary" href="#/">Standings</a><a class="btn" href="#/players">Players</a><a class="btn" href="#/history">History</a></div>`;
+    }

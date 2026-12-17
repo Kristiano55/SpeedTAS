@@ -1,11 +1,23 @@
     /* ============ CHARTS ============ */
-    /* Chart.js (assets/vendor, served from this site) loads async so it never holds up the first paint.
-       Charts drawn before it arrives wait for it; if it never arrives, every empty chart says so instead
-       of staying a blank box. */
+    /* Chart.js (assets/vendor, served from this site, ~200 KB) is only fetched when the first chart is drawn, so
+       pages without charts never load it. Charts drawn before it arrives wait for it; if it can't be loaded,
+       every empty chart says so instead of staying a blank box (and the next chart tries again). */
+    const CHART_SRC = 'assets/vendor/chart-4.4.0.umd.js'; // versioned file name: never changes, no ?v stamp needed
+    let chartLib = null;
+    function loadChartLib() {
+      if (window.Chart) return Promise.resolve();
+      if (!chartLib) chartLib = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = CHART_SRC; s.async = true;
+        s.onload = () => window.Chart ? resolve() : reject(new Error('Chart.js did not start'));
+        s.onerror = () => {s.remove(); reject(new Error('Chart.js could not be loaded'));};
+        document.head.appendChild(s);
+      }).catch(err => {chartLib = null; throw err;});
+      return chartLib;
+    }
     function whenChart(fn) {
       if (window.Chart) return fn();
-      if (document.readyState === 'complete') return showChartsUnavailable();
-      window.addEventListener('load', () => {if (window.Chart) fn(); else showChartsUnavailable();}, {once: true});
+      loadChartLib().then(fn, showChartsUnavailable);
     }
     function showChartsUnavailable() {
       document.querySelectorAll('.chart-box').forEach(box => {
@@ -69,7 +81,8 @@
       setSeasonTheme(seasonKey);
       if (seasonKey !== curKey() && !seasonData) {
         main.innerHTML = `<div class="loader"><div class="spinner"></div> Loading player directory…</div>`;
-        (seasonKey === 'both' ? loadAllTmnfSeasons() : loadSeasonData(seasonKey)).then(data => renderPlayers(seasonKey, data)).catch(seasonError);
+        const live = renderTicket();
+        (seasonKey === 'both' ? loadAllTmnfSeasons() : loadSeasonData(seasonKey)).then(data => {if (live()) renderPlayers(seasonKey, data);}).catch(err => {if (live()) seasonError(err);});
         return;
       }
       let ranked, label;
@@ -110,7 +123,8 @@
       const E = escapeHtml;
       if (seasonKey !== curKey() && !seasonData) {
         main.innerHTML = `<div class="loader"><div class="spinner"></div> Loading player profile…</div>`;
-        (seasonKey === 'all' ? loadAllTmnfSeasons() : loadSeasonData(seasonKey)).then(data => renderPlayerProfileEnhanced(decoded, seasonKey, data)).catch(seasonError);
+        const live = renderTicket();
+        (seasonKey === 'all' ? loadAllTmnfSeasons() : loadSeasonData(seasonKey)).then(data => {if (live()) renderPlayerProfileEnhanced(decoded, seasonKey, data);}).catch(err => {if (live()) seasonError(err);});
         return;
       }
       const notFound = msg => {main.innerHTML = `<div class="breadcrumb"><a href="#/players">Players</a> / ${E(decoded)}</div><div class="empty-state"><b>No results</b>${msg}</div>`;};
@@ -233,7 +247,9 @@
     function renderHistory(seasonKey = viewKey()) {
       setSeasonTheme(seasonKey);
       main.innerHTML = `<div class="loader"><div class="spinner"></div> Loading ${escapeHtml(labelFor(seasonKey))} editions…</div>`;
+      const live = renderTicket();
       loadSeasonData(seasonKey).then(data => {
+        if (!live()) return;
         const E = escapeHtml;
         const editionsDesc = [...data.editions].reverse();
         const seasonLabel = labelFor(seasonKey);
@@ -259,15 +275,20 @@
     </div>`;
         main.querySelectorAll('[data-history-season]').forEach(btn => btn.addEventListener('click', () => goSeason('/history/' + btn.dataset.historySeason)));
         bindHonors(seasonKey, data);
-        if (hasEvents(seasonKey)) loadEventIndex(eventKeyFor(seasonKey), fillHistoryEventLinks);
-      }).catch(seasonError);
+        if (hasEvents(seasonKey)) loadEventIndex(eventKeyFor(seasonKey), () => {if (live()) fillHistoryEventLinks();});
+      }).catch(err => {if (live()) seasonError(err);});
     }
 
     function renderEditionDetail(editionId, seasonKey = curKey(), data = null) {
       setSeasonTheme(seasonKey);
       if (!data) {
         if (seasonKey === curKey()) data = RAW;
-        else {main.innerHTML = `<div class="loader"><div class="spinner"></div> Loading ${escapeHtml(labelFor(seasonKey))} edition…</div>`; loadSeasonData(seasonKey).then(d => renderEditionDetail(editionId, seasonKey, d)).catch(seasonError); return;}
+        else {
+          main.innerHTML = `<div class="loader"><div class="spinner"></div> Loading ${escapeHtml(labelFor(seasonKey))} edition…</div>`;
+          const live = renderTicket();
+          loadSeasonData(seasonKey).then(d => {if (live()) renderEditionDetail(editionId, seasonKey, d);}).catch(err => {if (live()) seasonError(err);});
+          return;
+        }
       }
       const E = escapeHtml;
       let decoded = editionId;
@@ -349,7 +370,8 @@
       setSeasonTheme(seasonKey);
       if (seasonKey !== curKey() && !suppliedData) {
         main.innerHTML = `<div class="loader"><div class="spinner"></div> Loading ${escapeHtml(labelFor(seasonKey))} Head-to-Head…</div>`;
-        loadSeasonData(seasonKey).then(data => renderVersus(p1name, p2name, seasonKey, data)).catch(err => {main.innerHTML = `<div class="panel"><h2 class="section-title">${escapeHtml(labelFor(seasonKey))} unavailable</h2><p style="color:var(--muted)">${escapeHtml(err.message)}</p></div>`;});
+        const live = renderTicket();
+        loadSeasonData(seasonKey).then(data => {if (live()) renderVersus(p1name, p2name, seasonKey, data);}).catch(err => {if (!live()) return; main.innerHTML = `<div class="panel"><h2 class="section-title">${escapeHtml(labelFor(seasonKey))} unavailable</h2><p style="color:var(--muted)">${escapeHtml(err.message)}</p></div>`;});
         return;
       }
       const activeData = seasonKey === curKey() ? RAW : suppliedData;

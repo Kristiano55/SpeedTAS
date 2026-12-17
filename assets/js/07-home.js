@@ -3,7 +3,7 @@
     function renderHome() {
       if (isOffSeason() && !HOME_ARCHIVE && !HOME_ARCHIVE_FAILED) {
         main.innerHTML = `<div class="loader"><div class="spinner"></div> Loading ${escapeHtml(SEASON_INFO[ARCHIVE_DEFAULT].label)} final standings…</div>`;
-        const done = () => {if (GAME === 'tmnf' && currentRoute().length === 0) renderHome();};
+        const live = renderTicket(), done = () => {if (live()) renderHome();};
         loadSeasonData(ARCHIVE_DEFAULT).then(d => {HOME_ARCHIVE = d;}).catch(err => {console.warn('Off-season archive unavailable; showing the empty current season.', err); HOME_ARCHIVE_FAILED = true;}).then(done);
         return;
       }
@@ -80,7 +80,7 @@
     <header class="page-head">
       ${archive ? `<div class="kicker">${gameName} · Off-season · ${startAnnounced(info) ? `${E(info.label)} starts ${E(fmtLisbonDay(info.start))}` : `${E(info.label)} coming soon`}</div>
       <h1>${E(SEASON_INFO[ARCHIVE_DEFAULT].label)} <em>final standings</em></h1>
-      <p>One hour to TAS a map, fastest run wins. ${E(info.label)} is coming soon. Until then, here's how ${E(SEASON_INFO[ARCHIVE_DEFAULT].label)} finished after ${plural(totalEditions, 'edition')}.</p>` : `<div class="kicker">${gameName} · ${info && info.editions ? `${totalEditions} of ${info.editions} editions run` : plural(totalEditions, 'edition') + ' run'}</div>
+      <p>One hour to TAS a map, fastest run wins. Until ${E(info.label)} starts, here's how ${E(SEASON_INFO[ARCHIVE_DEFAULT].label)} finished after ${plural(totalEditions, 'edition')}.</p>` : `<div class="kicker">${gameName} · ${info && info.editions ? `${totalEditions} of ${info.editions} editions run` : plural(totalEditions, 'edition') + ' run'}</div>
       <h1>${E(S2L())} <em>${seasonDone ? 'final standings' : 'standings'}</em></h1>
       <p>${seasonDone ? `One hour to TAS a map, fastest run wins. ${E(info.label)} is complete: here's how all ${info.editions} editions finished.${bestOfNote ? ' ' + E(bestOfNote) : ''}` : `One hour to TAS a map, fastest run wins. Live championship standings, the latest result and every battle worth watching.${bestOfNote ? ' ' + E(bestOfNote) : ''}`}</p>`}
     </header>
@@ -89,7 +89,7 @@
     <div class="home-grid">
       <article class="panel latest" aria-label="Latest edition result">
         <div class="latest-head">
-          <div><div class="panel-label">${archive ? E(SEASON_INFO[ARCHIVE_DEFAULT].label) + ' finale' : 'Latest result'}</div><h2>${latestEdition ? 'Edition ' + E(latestEdition.edition) : (preSeason && info.start ? (startAnnounced(info) ? `${E(info.label)} starts ${E(fmtLisbonDay(info.start))}` : `${E(info.label)} coming soon`) : 'Waiting for the first result')}</h2>${preSeason && !archive ? `<p class="latest-sub">The opening edition's podium appears here right after the race.</p>` : ''}</div>
+          <div><div class="panel-label">${archive ? E(SEASON_INFO[ARCHIVE_DEFAULT].label) + ' finale' : 'Latest result'}</div><h2>${latestEdition ? 'Edition ' + E(latestEdition.edition) : (preSeason ? (startAnnounced(info) ? `${E(info.label)} starts ${E(fmtLisbonDay(info.start))}` : `${E(info.label)} coming soon`) : 'Waiting for the first result')}</h2>${preSeason && !archive ? `<p class="latest-sub">The opening edition's podium appears here right after the race.</p>` : ''}</div>
           ${latestEdition ? `<a class="btn" href="#/edition/${sk}${enc(latestEdition.edition)}">Full results →</a>` : ''}
         </div>
         ${latestEdition && latestPodium.length ? `<div class="panel-label podium-label">Edition ${E(latestEdition.edition)} podium</div>` : ''}
@@ -98,15 +98,19 @@
         ${latestEdition ? '<div class="latest-map" id="latestMap" hidden></div>' : ''}
       </article>
       <aside class="home-side">
-        ${GAME === 'tm20' ? '' : preSeason && !startAnnounced(info) ? `<div class="panel next-up" aria-label="Next edition">
+        ${GAME === 'tm20' ? '' : !startAnnounced(info) ? `<div class="panel next-up" aria-label="Next edition">
           <div class="panel-label">Next SpeedTAS</div>
-          <div class="note-title">${E(info.label)} start date to be announced</div>
+          <div class="note-title">${preSeason ? `${E(info.label)} start date to be announced` : 'Next date to be announced'}</div>
           <small>Editions run Saturdays at ${EDITION_HOUR_LISBON}:00 Lisbon time</small>
+        </div>` : !next ? `<div class="panel next-up" aria-label="Next edition">
+          <div class="panel-label">Next SpeedTAS</div>
+          <div class="note-title">${E(info.label)} is complete</div>
+          <small>The next season's dates are announced on Discord</small>
         </div>` : `<div class="panel next-up" aria-label="Next edition">
           <div class="panel-label">${next && next.iso === (info && info.start) ? E(info.label) + ' opener starts in' : 'Next SpeedTAS starts in'}</div>
           <div class="countdown" id="countdown"></div>
-          <small>${next ? E(fmtLisbonDay(next.iso)) + ' · ' : 'Every Saturday · '}${EDITION_HOUR_LISBON}:00 Lisbon time${next ? E(yourTime(next.at)) : ''}</small>
-          ${next && next.skipped.length ? `<small class="break-note">No edition on ${next.skipped.map(fmtLisbonDay).map(E).join(', ')} (break)</small>` : ''}
+          <small>${E(fmtLisbonDay(next.iso))} · ${EDITION_HOUR_LISBON}:00 Lisbon time${E(yourTime(next.at))}</small>
+          ${next.skipped.length ? `<small class="break-note">No edition on ${next.skipped.map(fmtLisbonDay).map(E).join(', ')} (break)</small>` : ''}
         </div>`}
         <div class="panel notes">${notes}</div>
       </aside>
@@ -139,7 +143,7 @@
               <th data-key="name">Player</th>
               <th class="col-form">Last 5</th>
               <th data-key="wins" class="r"><span class="full">Wins</span><span class="abbr" aria-hidden="true">W</span></th>
-              <th data-key="podiums" class="r"><span class="full">Podiums</span><span class="abbr" aria-hidden="true">Pod</span></th>
+              <th data-key="podiums" class="r col-pod"><span class="full">Podiums</span><span class="abbr" aria-hidden="true">Pod</span></th>
               <th data-key="avgPlacement" class="r col-avg">Avg place</th>
               <th data-key="played" class="r col-played">Races</th>
               <th class="r col-gap">Gap</th>
@@ -154,7 +158,7 @@
                   <td><a href="#/player/${sk}${enc(p.name)}"><div class="player-cell">${avatarHTML(p.name)}<span class="name-stack"><span class="name-line"><b>${E(p.name)}</b><span class="move-inline">${moveIcon(p.movement || 0)}</span></span><span class="player-sub">${plural(p.played, 'race')}${p.points === boardTop ? '' : ` · −${boardTop - p.points}`}<span class="form mini" aria-hidden="true">${p.history.slice(-3).map(h => formChip(h.placement, '', null, h.dropped)).join('')}</span></span></span></div></a></td>
                   <td class="col-form"><span class="form">${p.history.slice(-5).map(h => formChip(h.placement, 'Edition ' + h.edition + ': P' + h.placement + (h.dropped ? ' (dropped)' : ''), null, h.dropped)).join('')}</span></td>
                   <td class="numc r">${p.wins}</td>
-                  <td class="numc r">${p.podiums}</td>
+                  <td class="numc r col-pod">${p.podiums}</td>
                   <td class="numc r col-avg">${p.avgPlacement ? p.avgPlacement.toFixed(2) : '—'}</td>
                   <td class="numc r col-played">${p.played}</td>
                   <td class="numc r col-gap">${p.points === boardTop ? '—' : '−' + (boardTop - p.points)}</td>
@@ -194,7 +198,8 @@
 
       startCountdown();
       if (GAME === 'tmnf') startLiveBanner();
-      if (archivesPending) Promise.all([loadSeason1(), loadSeason2()]).catch(() => {}).then(() => {if (currentRoute().length === 0 && GAME === 'tmnf') renderHome();});
+      const live = renderTicket();
+      if (archivesPending) Promise.all([loadSeason1(), loadSeason2()]).catch(() => {}).then(() => {if (live()) renderHome();});
       renderProgressChart(players, editionOrder, ranked);
       if (latestEdition) fillLatestMap(homeKey, latestEdition, sk);
     }
@@ -202,9 +207,10 @@
     /* Latest-result card: the map (picture, name, author), the winning time and the margin to P2.
        Filled in once maps.json and the times are loaded; stays hidden when neither is known. */
     function fillLatestMap(seasonKey, edition, sk) {
+      const live = renderTicket();
       Promise.all([repoMaps(), seasonTimes(seasonKey)]).then(([maps, times]) => {
         const el = document.getElementById('latestMap');
-        if (!el) return;
+        if (!el || !live()) return;
         const E = escapeHtml, ed = String(edition.edition);
         const map = (maps[mapKeyFor(seasonKey)] || {})[ed];
         const secs = Object.values(times[ed] || {}).map(t => t.secs).filter(x => x != null).sort((a, b) => a - b);
@@ -280,9 +286,22 @@
       return new Date(guess - (shown - guess));
     }
     const isoDay = t => new Date(t).toISOString().slice(0, 10);
+    /* Which edition of the current season falls on this Lisbon Saturday: 1 for the start date, then one per
+       Saturday that isn't a break. 0 before the start or while the start date isn't set. */
+    function scheduledEditionOn(iso) {
+      const start = SEASON_INFO[CURRENT_TMNF_SEASON].start;
+      if (!start || iso < start) return 0;
+      let n = 0;
+      for (let day = Date.parse(start + 'T00:00:00Z'); isoDay(day) <= iso; day += 7 * 86400000) if (!SCHEDULE_BREAKS.includes(isoDay(day))) n++;
+      return n;
+    }
     /* Next points edition: Saturdays at 18:00 Lisbon, skipping the breaks and anything before the season starts.
-       Returns {at: Date, skipped: [break dates passed over]}. An edition counts as "next" until its hour is over. */
+       Returns {at: Date, skipped: [break dates passed over], iso}, or null while the start date isn't announced and
+       once the season's last edition has been run. An edition counts as "next" until its hour is over. */
     function nextEditionLisbon() {
+      const info = SEASON_INFO[CURRENT_TMNF_SEASON];
+      if (!startAnnounced(info)) return null;
+      if (info.editions && RAW && GAME === 'tmnf' && RAW.editions.length >= info.editions) return null;
       const now = Date.now();
       const today = Object.fromEntries(new Intl.DateTimeFormat('en-US', {timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(new Date(now)).map(p => [p.type, p.value]));
       let day = Date.UTC(+today.year, +today.month - 1, +today.day);
@@ -293,18 +312,19 @@
         const iso = isoDay(day), [y, m, d] = iso.split('-').map(Number), at = lisbonMoment(y, m, d, EDITION_HOUR_LISBON);
         if (at.getTime() + 3600e3 <= now) {day += 7 * 86400000; continue;} // still "next" during the hour it runs
         if ((start && iso < start) || SCHEDULE_BREAKS.includes(iso)) {if (!(start && iso < start)) skipped.push(iso); day += 7 * 86400000; continue;}
+        if (info.editions && scheduledEditionOn(iso) > info.editions) return null; // no edition after the season's last one
         return {at, skipped, iso};
       }
-      return {at: lisbonMoment(...isoDay(day).split('-').map(Number), EDITION_HOUR_LISBON), skipped, iso: isoDay(day)};
+      return null;
     }
     const fmtLisbonDay = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC'});
     function startCountdown() {
       if (countdownTimer) clearInterval(countdownTimer);
       function tick() {
-        const target = nextEditionLisbon().at;
-        const diff = target.getTime() - Date.now();
+        const next = nextEditionLisbon();
         const el = document.getElementById('countdown');
-        if (!el) {clearInterval(countdownTimer); return;}
+        if (!el || !next) {clearInterval(countdownTimer); return;}
+        const diff = next.at.getTime() - Date.now();
         if (diff <= 0) {el.innerHTML = '<div class="unit"><div class="num">Live</div><div class="unit-label">The edition is running now</div></div>'; return;}
         const days = Math.floor(diff / 86400000);
         const hours = Math.floor((diff % 86400000) / 3600000);
@@ -364,19 +384,23 @@
     function todaysEdition() {
       if (GAME !== 'tmnf') return null;
       const t = Object.fromEntries(new Intl.DateTimeFormat('en-US', {timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short'}).formatToParts(new Date()).map(p => [p.type, p.value]));
-      const iso = `${t.year}-${t.month}-${t.day}`, start = SEASON_INFO[CURRENT_TMNF_SEASON].start;
-      if (t.weekday !== 'Sat' || (start && iso < start) || SCHEDULE_BREAKS.includes(iso)) return null;
-      return {iso, at: lisbonMoment(+t.year, +t.month, +t.day, EDITION_HOUR_LISBON).getTime()};
+      const iso = `${t.year}-${t.month}-${t.day}`, info = SEASON_INFO[CURRENT_TMNF_SEASON];
+      if (!startAnnounced(info) || t.weekday !== 'Sat' || iso < info.start || SCHEDULE_BREAKS.includes(iso)) return null;
+      const number = scheduledEditionOn(iso);
+      if (info.editions && number > info.editions) return null; // the season is over
+      return {iso, number, at: lisbonMoment(+t.year, +t.month, +t.day, EDITION_HOUR_LISBON).getTime()};
     }
     function liveState() {
       const today = todaysEdition();
       if (!today) return null;
       const now = Date.now(), end = today.at + 3600e3;
-      const next = RAW.editions.length + 1, label = `SpeedTAS ${CURRENT_TMNF_SEASON.slice(1)} #${next}`;
+      const label = `SpeedTAS ${CURRENT_TMNF_SEASON.slice(1)} #${today.number}`;
       if (now < today.at - 1800e3) return null;
       if (now < today.at) return {phase: 'soon', label, until: today.at};
       if (now < end) return {phase: 'live', label, until: end};
-      if (UPDATED_AT > end && UPDATED_AT <= now + 6e4 && RAW.editions.length) {const last = RAW.editions[RAW.editions.length - 1]; return {phase: 'results', label: `SpeedTAS ${CURRENT_TMNF_SEASON.slice(1)} #${last.edition}`, edition: last.edition};}
+      /* "Results are in" only once today's edition itself is in the data, not when some other file changed. */
+      const todays = RAW.editions.find(e => String(e.edition) === String(today.number));
+      if (UPDATED_AT > end && UPDATED_AT <= now + 6e4 && todays) return {phase: 'results', label, edition: todays.edition};
       return {phase: 'waiting', label};
     }
     const mmss = ms => {const t = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;};

@@ -31,19 +31,23 @@
     const SEASON_INFO = {
       s1: {label: 'Season 1', short: 'S1', bestOf: null},
       s2: {label: 'Season 2', short: 'S2', bestOf: null},
-      s3: {label: 'Season 3', short: 'S3', bestOf: 9, editions: 12, start: '2027-02-06', announced: false}
+      s3: {label: 'Season 3', short: 'S3', bestOf: 9, editions: 12, start: null, announced: false}
     };
-    /* announced: false keeps the start date off the site ("coming soon", no countdown) until it's public.
-       The date itself still drives the schedule and the data robot. Set it to true once it's announced. */
+    /* start: Lisbon date of the season's first edition ('YYYY-MM-DD'). This file is public, so it stays null until
+       the date is announced (the planned date is in Kristiano's notes). To announce: set start, fill SCHEDULE_BREAKS
+       and set announced: true. Until then the site says "coming soon" with no countdown or Saturday banner, and the
+       data robot's missing-results check (scripts/lib/guard.mjs reads start from here) stays off. */
     const startAnnounced = info => !!(info && info.start && info.announced !== false);
     const TMNF_SEASON_ORDER = ['s3', 's2', 's1']; // newest first, as shown in the season pickers
-    /* Saturdays without a points edition (mid-season and off-season breaks), Lisbon dates. */
-    const SCHEDULE_BREAKS = ['2027-03-20', '2027-05-08', '2027-05-15', '2027-05-22', '2027-05-29', '2027-07-17', '2027-09-04', '2027-09-11', '2027-09-18', '2027-11-06', '2027-12-25', '2028-01-01', '2028-01-08', '2028-01-15', '2028-01-22'];
+    /* Saturdays without a points edition (mid-season and off-season breaks), Lisbon dates. Empty until the season's
+       dates are announced (they would give the start away); the planned list is in Kristiano's notes. */
+    const SCHEDULE_BREAKS = [];
     const EDITION_HOUR_LISBON = 18;
     /* Season pickers change the address (#/history/s1), so a shared link, Back and refresh keep the chosen season. */
     const routeHash = path => (GAME === 'tm20' ? '#/tm20' : '#') + path;
     function goSeason(path) {location.hash = routeHash(path);}
-    const seasonArg = (k, extra = []) => (isSeasonKey(k) || extra.includes(k)) ? k : undefined; // undefined = the page's default season
+    /* undefined = the page's default season. TM2020 has one season of its own: TMNF keys (#/tm20/history/s1) are ignored. */
+    const seasonArg = (k, extra = []) => GAME === 'tm20' ? (k === curKey() ? k : undefined) : (isSeasonKey(k) || extra.includes(k)) ? k : undefined;
     const curKey = () => GAME === 'tm20' ? 's2' : CURRENT_TMNF_SEASON; // TM2020 keeps its existing #/tm20/.../s2/... links
     const isSeasonKey = k => k === 's1' || k === 's2' || k === 's3';
     /* Off-season: until the current TMNF season has its first result, pages open on the
@@ -105,6 +109,11 @@
     const BOARD_PREVIEW = 20; // rows shown before "Show all" on long standings tables
     let boardExpanded = false;
     let DISCORD_IDS = {}, DISCORD_AVATARS = {};
+    /* Render counter (see renderRoute). newRender() starts a page; the check it returns says whether that page is
+       still the one on screen. FOCUS_HEADING: move focus to the new page's h1 once it is drawn (12-boot.js). */
+    let RENDER_ID = 0, FOCUS_HEADING = false;
+    const renderTicket = () => {const id = RENDER_ID; return () => id === RENDER_ID;};
+    const newRender = () => {RENDER_ID++; return renderTicket();};
 
     /* Season 1 is embedded so Season 1 / Both views (records, rivalries, head-to-head, profiles) remain usable
        even when the published Google Sheet is unavailable. */

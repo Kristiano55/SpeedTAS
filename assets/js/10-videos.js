@@ -98,12 +98,13 @@
       if (cached) {videosCache = cached; renderVideoGrid(cached); return;}
 
       contentEl.innerHTML = `<div class="loader"><div class="spinner"></div> Loading videos…</div>`;
+      const live = renderTicket();
       fetchChannelVideos().then(videos => {
         videosCache = videos;
         setCachedVideos(videos);
-        renderVideoGrid(videos);
+        if (live()) renderVideoGrid(videos);
       }).catch(err => {
-        if (!document.getElementById('videosContent')) return;
+        if (!live() || !document.getElementById('videosContent')) return;
         contentEl.innerHTML = `
       <div class="empty-state">
         <b>Couldn't load the video feed</b>${escapeHtml(err.message)}<br><br>

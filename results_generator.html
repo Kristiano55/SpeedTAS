@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
 <title>SpeedTAS Results Generator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -15,7 +16,9 @@ body{background:#0b0b0d;color:#e8e8ea;font-family:'Space Grotesk',sans-serif;min
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px;flex-wrap:wrap}
 .logo{font-size:24px;font-weight:600;letter-spacing:-0.5px;color:#fff}
 .logo span{color:var(--accent)}
-.sub{font-size:13px;color:#66667a;margin-bottom:24px}
+.sub{font-size:13px;color:#8a8a9a;margin-bottom:24px}
+.back{font-size:13px;color:#8a8a9a;margin:4px 0 6px}
+.back a{color:#e8e8ea;text-decoration:underline;text-underline-offset:3px}
 
 .game-switch{display:inline-flex;gap:4px;padding:3px;border:1px solid #2a2a32;border-radius:999px;background:#141418}
 .game-switch button{width:auto;background:transparent;color:#8a8a9a;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600}
@@ -88,6 +91,7 @@ textarea#output{height:340px;font-family:'JetBrains Mono',monospace;font-size:12
       <button type="button" data-game="tm20">TM2020</button>
     </div>
   </div>
+  <p class="back"><a href="./">&larr; SpeedTAS standings</a> &middot; organiser tool, not part of the public site</p>
   <div class="sub" id="subline">Pick the game, type the edition and clip link &mdash; placements, Discord IDs and times are pulled automatically.</div>
 
   <details class="cfg">

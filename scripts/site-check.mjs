@@ -42,11 +42,13 @@ const ok = (what) => console.log('  ✓ ' + what);
 const check = (cond, what) => (cond ? ok(what) : fail(what));
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined }); // CHROME_PATH: use an installed Chrome when running by hand
-async function newPage(viewport, { blockCharts = false } = {}) {
+async function newPage(viewport, { blockCharts = false, slow = null, missing = null } = {}) {
   const ctx = await browser.newContext({ viewport });
-  await ctx.route('**/*', (route) => {
+  await ctx.route('**/*', async (route) => {
     const u = route.request().url();
     if (blockCharts && u.includes('/assets/vendor/chart')) return route.fulfill({ status: 503, body: '' }); // chart library missing
+    if (missing && missing.test(u)) return route.fulfill({ status: 404, body: '' }); // a data file that isn't there
+    if (slow && slow.test(u)) await new Promise((r) => setTimeout(r, 4000)); // a slow connection for this file
     if (SIM && /\/data\/s3\.json/.test(u)) return readFile('data/fixtures/s3-sample.json').then((body) => route.fulfill({ status: 200, body, contentType: 'application/json' }));
     if (u.startsWith('http://localhost')) return route.continue();
     return route.fulfill({ status: 503, body: '' }); // outside services: pretend they're down, the site must cope
@@ -100,13 +102,18 @@ try {
     await go(d, edition, 2500);
     check(await d.evaluate(() => document.querySelectorAll('.results-table tbody tr').length > 0), `edition ${edition} has results`);
     await audit(d, 'edition page');
-    await d.click('#resultsPost'); await d.waitForTimeout(400);
+    check(!(await d.isVisible('#resultsPost')), 'results post sits behind "Organiser tools"');
+    await d.click('.race-actions .org-tools summary'); await d.click('#resultsPost'); await d.waitForTimeout(400);
     const post = await d.evaluate(() => (document.querySelector('.post-text') || {}).textContent || '');
     check(/Results of/.test(post), 'results post opens');
+    check(await d.evaluate(() => { const dlg = document.querySelector('dialog.modal'); return !!dlg && dlg.open && dlg.matches(':modal') && dlg.contains(document.activeElement); }), 'results post is a modal dialog with focus inside');
+    await d.keyboard.press('Tab'); await d.keyboard.press('Tab'); await d.keyboard.press('Tab'); await d.keyboard.press('Tab'); await d.keyboard.press('Tab');
+    check(await d.evaluate(() => document.querySelector('dialog.modal').contains(document.activeElement)), 'Tab stays inside the dialog');
     const hasShare = await d.evaluate(() => fetch('data/share/index.json').then((r) => r.ok));
     if (hasShare && !SIM) check(/\/share\/e\//.test(post), 'results post links to the edition\'s share page');
     check(await d.evaluate(() => !!document.getElementById('copyLink')), 'edition has a Copy link button');
-    await d.keyboard.press('Escape');
+    await d.keyboard.press('Escape'); await d.waitForTimeout(200);
+    check(await d.evaluate(() => !document.querySelector('dialog.modal') && document.activeElement && document.activeElement.id === 'resultsPost'), 'Esc closes the dialog and focus returns to its button');
   } else fail('no edition link on the history page');
   if (SIM) {
     await go(d, '#/player/s3/Sneak', 2500);
@@ -115,6 +122,12 @@ try {
     check(await d.evaluate(() => document.querySelectorAll('a[href*="/player/s3/"]').length > 5), 'Season 3 sample: player directory lists Season 3 players');
     await go(d, '#/edition/s3/11', 2000);
     check(await d.evaluate(() => document.querySelectorAll('.results-table tbody tr').length > 0), 'Season 3 sample: edition #11 has results');
+    {
+      await go(d, '#/player/s3/Sneak', 2500); // 10 results in the sample: one is dropped
+      check(await d.evaluate(() => { const l = [...document.querySelectorAll('.strip .fc.dropped')]; return l.length > 0 && l.every((el) => getComputedStyle(el).opacity === '1' && getComputedStyle(el).textDecorationLine.includes('line-through') && /dropped/.test(el.textContent)); }), 'Season 3 sample: dropped results are readable, struck through and say "dropped" to screen readers');
+      check(await d.evaluate(() => { const c = window.Chart && Chart.getChart(document.getElementById('chartCumulative')); if (!c) return false; const data = c.data.datasets[0].data; return String(data[data.length - 1]) === document.querySelector('.key-stats .stat .value').firstChild.textContent.trim(); }), 'Season 3 sample: cumulative chart ends on the counted points (dropped results left out)');
+      check(await d.evaluate(() => !!document.querySelector('.strip-foot')), 'Season 3 sample: profile explains struck-through results');
+    }
   }
   /* Link previews: every page in the share index exists, with its own title and picture, and opens the site. */
   const share = await d.evaluate(async () => {
@@ -147,6 +160,35 @@ try {
   check(await d.evaluate(() => document.querySelectorAll('#searchResults a').length > 0), 'search finds results');
   await go(d, '#/records', 2500);
   check(await d.evaluate(() => document.querySelectorAll('#raceRecords .record-card').length >= 5), 'race records drawn');
+  await d.keyboard.press('/'); await d.keyboard.type('zzqqxx'); await d.waitForTimeout(400);
+  check(await d.evaluate(() => /No player or edition matches/.test(document.getElementById('searchResults').textContent)), 'search with no match says so');
+  await d.keyboard.press('Escape'); await d.evaluate(() => { const s = document.getElementById('globalSearch'); s.value = ''; s.blur(); });
+
+  /* ---------- fixes from the 17 Dec 2026 review ---------- */
+  for (const [hash, re] of [['#/nowhere', /not found/i], ['#/player', /not found/i], ['#/?utm_source=x', /standings/i]]) {
+    await go(d, hash); check(re.test(await h1(d)), `${hash} shows "${(await h1(d)).trim()}"`);
+  }
+  check(await d.evaluate(() => document.activeElement === document.querySelector('main h1')), 'after a page change focus is on the new heading');
+  check(await d.evaluate(() => { const a = document.getElementById('skipLink'); a.focus(); a.click(); return document.activeElement === document.querySelector('main h1'); }), '"Skip to content" moves focus to the page');
+  await go(d, '#/');
+  check(await d.evaluate(() => startAnnounced(SEASON_INFO.s3) || (!document.getElementById('countdown') && !/\b20\d\d-\d\d-\d\d\b/.test(SEASON_INFO.s3.start || '') && !SCHEDULE_BREAKS.length)), 'Season 3 date: no countdown and no date in the config until announced');
+  check(await d.evaluate(() => !document.querySelector('a a')), 'no link inside another link (history cards, home)');
+  await go(d, '#/history/s2', 2000);
+  check(await d.evaluate(() => { const l = document.querySelector('.history-link'); return !!l && /2nd .+, 3rd /.test(l.getAttribute('aria-label') || '') && !document.querySelector('a a'); }), 'history cards name the whole podium and keep links apart');
+  await go(d, '#/versus/s2/Sneak/Rio', 2000);
+  check(await d.evaluate(() => { const first = document.querySelector('.h2h-matchups tbody td'); return !!first && first.textContent.trim() === '45'; }), 'Head2Head: latest shared editions start with the newest (#45)');
+  check(await d.evaluate(() => [...document.querySelectorAll('.fighter-name a')].every((a) => a.getAttribute('href').startsWith('#/player/s2/'))), 'Head2Head player links keep the season');
+  await go(d, '#/records/s1', 2500);
+  check(await d.evaluate(() => { const l = [...document.querySelectorAll('#recordContent a[href*="/player/"]')]; return l.length > 0 && l.every((a) => a.getAttribute('href').startsWith('#/player/s1/')); }), 'record holders link to their Season 1 profile');
+  if (!SIM) {
+    await go(d, '#/records/s3', 2000);
+    check(await d.evaluate(() => document.querySelectorAll('#recordContent .empty-state').length === 1 && !document.querySelector('#recordContent .record-card')), 'Season 3 records without results: one empty message');
+  }
+  await go(d, '#/maps/s2', 2500);
+  check(await d.evaluate(() => document.querySelectorAll('.map-tile').length > 0 && !/[\u{1F300}-\u{1FAFF}]/u.test(document.querySelector('main').textContent)), 'maps page has tiles and no emoji');
+  await go(d, '#/tm20/history/s1', 3000);
+  check(await d.evaluate(() => /TM2020/.test(document.querySelector('.kicker').textContent)), '#/tm20/history/s1 stays on TM2020 data');
+  await go(d, '#/', 1500);
   await go(d, '#/videos', 2500);
   check(await d.evaluate(() => document.querySelectorAll('.video-card').length > 0), 'videos list from the saved file when YouTube is down');
   check(!d.errors.length, `no script errors on desktop${d.errors.length ? ': ' + d.errors.join(' | ') : ''}`);
@@ -166,7 +208,23 @@ try {
     check(!(await m.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), `${hash} fits the phone screen`);
     await audit(m, `${hash} on phone`);
   }
+  await go(m, '#/');
+  for (const width of [390, 768, 360]) {
+    await m.setViewportSize({ width, height: 844 }); await m.waitForTimeout(300);
+    check(await m.evaluate(() => { const c = document.querySelector('#leaderboardTable tbody tr:not(.empty-row) .pts-cell'); if (!c) return true; const w = c.closest('.table-wrap').getBoundingClientRect(); return c.getBoundingClientRect().right <= w.right + 1; }), `standings table shows Points without scrolling at ${width} px`);
+  }
+  await m.setViewportSize({ width: 390, height: 844 });
   check(!m.errors.length, `no script errors on phone${m.errors.length ? ': ' + m.errors.join(' | ') : ''}`);
+
+  /* ---------- slow and missing data files ---------- */
+  console.log('Slow Season 1, no events.json');
+  const s = await newPage({ width: 1440, height: 900 }, { slow: /\/data\/s1\.json/, missing: /\/data\/(events|times)\.json/ });
+  await s.goto(BASE + '#/players'); await s.waitForTimeout(1000); // Season 1 (preloading in the background) is still on its way
+  check(await s.evaluate(() => !window.Chart && !document.querySelector('script[src*="vendor/chart"]')), 'Chart.js is not loaded on a page without charts');
+  await go(s, '#/history/s1', 200); await go(s, '#/maps/s2', 4500);
+  check(/maps/i.test(await h1(s)) && (await s.evaluate(() => location.hash)) === '#/maps/s2', `a slow season load doesn't paint over the next page ("${(await h1(s)).trim()}")`);
+  check(await s.evaluate(() => document.querySelectorAll('.map-tile').length > 0), 'maps page works without events.json and times.json');
+  check(!s.errors.length, `no script errors with slow and missing files${s.errors.length ? ': ' + s.errors.join(' | ') : ''}`);
 
   /* ---------- chart library missing ---------- */
   console.log('Without Chart.js');

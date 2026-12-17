@@ -1,7 +1,7 @@
 // scripts/lib/events.mjs — TAS Exchange events: titles, results, times, replay ids (port of the Worker).
 // Part of scripts/update-data.mjs (see the top of that file for what a run does).
-import { get } from './common.mjs';
-import { EVENT_LOOKAHEAD, EVENT_SCAN_FROM, EVENT_SCAN_KNOWN, EVENT_SETS, MAX_CHECKS_PER_EVENT, REPLAY_BACKFILL, RESULT_RECHECKS } from './config.mjs';
+import { REPORT, get } from './common.mjs';
+import { EVENT_LOOKAHEAD, EVENT_RETRY_MAX, EVENT_SCAN_FROM, EVENT_SCAN_KNOWN, EVENT_SETS, REPLAY_BACKFILL, RESULT_RECHECKS, RESULT_RETRY_DAYS } from './config.mjs';
 
 export const stripTags = (s) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
 
@@ -26,35 +26,81 @@ export function parseEventResults(html) {
 
 export const editionOf = (title) => { const m = title.match(/#\s*0*(\d+)/); return m ? m[1] : null; };
 
+/* One event page. 404/410 = no such event; anything else that isn't 200 (5xx, 429, 403 bot wall, network) is an
+   error, so the id is tried again on a later run instead of being skipped for good. */
 export async function fetchEventPage(id) {
   try {
     const res = await get(`https://tmtas.exchange/events/${id}`);
-    if (res.status === 404 || res.status === 403 || res.status === 410) return { missing: true };
+    if (res.status === 404 || res.status === 410) return { missing: true };
     if (!res.ok) return { error: res.status };
     return { html: await res.text() };
   } catch (err) { return { error: String(err) }; }
 }
 
-export async function updateEvents(state, events) {
+const DAY = 86400e3;
+
+/* Older files counted reads ("checks", given up after 4). Now an event without results carries the day it was first
+   seen and is re-read for RESULT_RETRY_DAYS from then; old entries without results get a fresh window. */
+export function migrateEventState(events, now = new Date()) {
+  const today = now.toISOString().slice(0, 10);
+  for (const evs of Object.values(events)) {
+    if (!evs || typeof evs !== 'object') continue;
+    for (const ev of Object.values(evs)) {
+      if (!ev || typeof ev !== 'object' || !('checks' in ev)) continue;
+      if (!(ev.results || []).length && !ev.firstSeen) ev.firstSeen = today;
+      delete ev.checks;
+    }
+  }
+  return events;
+}
+
+/* An event whose times are still hidden is worth another read while it is inside its retry window. */
+export function wantsResults(ev, now = new Date()) {
+  if (ev.results && ev.results.length) return false;
+  if (!ev.firstSeen) return true;
+  return now.getTime() - Date.parse(ev.firstSeen + 'T00:00:00Z') <= RESULT_RETRY_DAYS * DAY;
+}
+
+export async function updateEvents(state, events, { fetchPage = fetchEventPage, now = new Date() } = {}) {
   let requests = 0;
+  const today = now.toISOString().slice(0, 10);
+  migrateEventState(events, now);
+  state.retry = state.retry || {};
   const ids = Object.keys(state.titles).map(Number);
+  // First run: walk every id from EVENT_SCAN_FROM. Later runs: ids that errored before, then ids past the newest known event.
+  let missRun = 0, reached = 0, errors = 0, refused = 0;
+  const seen = (bid, p) => {
+    if (p.html) { state.titles[bid] = extractTitle(p.html); state.pages[bid] = p.html; delete state.retry[bid]; reached++; return true; }
+    if (p.missing) { delete state.retry[bid]; reached++; return false; }
+    errors++;
+    if (p.error === 403 || p.error === 429) refused++;
+    state.retry[bid] = (state.retry[bid] || 0) + 1;
+    return false;
+  };
   let id = ids.length ? Math.max(...ids) + 1 : EVENT_SCAN_FROM;
-  // First run: walk every id from EVENT_SCAN_FROM. Later runs: only ids past the newest known event.
-  let missRun = 0, reached = 0, errors = 0;
+  const retry = Object.keys(state.retry).map(Number).filter((r) => r < id && !(r in state.titles));
+  for (let i = 0; i < retry.length; i += 6) {
+    const batch = retry.slice(i, i + 6);
+    const pages = await Promise.all(batch.map((bid) => fetchPage(bid)));
+    requests += batch.length;
+    batch.forEach((bid, j) => seen(bid, pages[j]));
+  }
+  const dropped = Object.entries(state.retry).filter(([, n]) => n >= EVENT_RETRY_MAX).map(([bid]) => bid);
+  dropped.forEach((bid) => { delete state.retry[bid]; });
+  if (dropped.length) REPORT.warnings.push(`TAS Exchange event id(s) ${dropped.join(', ')} failed ${EVENT_RETRY_MAX} times in a row; no longer retried.`);
   while (id <= EVENT_SCAN_KNOWN || missRun < EVENT_LOOKAHEAD) {
     const batch = Array.from({ length: 6 }, (_, i) => id + i);
-    const pages = await Promise.all(batch.map(fetchEventPage));
+    const pages = await Promise.all(batch.map((bid) => fetchPage(bid)));
     requests += batch.length;
-    batch.forEach((bid, i) => {
-      const p = pages[i];
-      if (p.html) { state.titles[bid] = extractTitle(p.html); missRun = 0; state.pages[bid] = p.html; }
-      else missRun++;
-      if (p.error) errors++; else reached++;
-    });
+    batch.forEach((bid, i) => { if (seen(bid, pages[i])) missRun = 0; else missRun++; });
     id += batch.length;
   }
-  // Every request failed (not "no such event", but no answer at all): the site is down, not out of events.
-  if (!reached && errors) throw new Error(`TAS Exchange did not answer (${errors} failed requests)`);
+  // Every request failed (not "no such event", but no answer at all): the site is down or blocking us, not out of events.
+  if (!reached && errors) {
+    if (refused === errors) throw new Error(`TAS Exchange refused every request (${errors} x HTTP 403/429: rate limit or bot wall)`);
+    throw new Error(`TAS Exchange did not answer (${errors} failed requests)`);
+  }
+  if (errors) REPORT.warnings.push(`TAS Exchange: ${errors} event page(s) failed${refused ? ` (${refused} refused with 403/429)` : ''}; retried next run.`);
   // Match titles to editions; keep the highest id when an edition was posted twice.
   for (const [eid, title] of Object.entries(state.titles)) {
     for (const [set, re] of Object.entries(EVENT_SETS)) {
@@ -63,31 +109,34 @@ export async function updateEvents(state, events) {
       if (!ed) continue;
       events[set] = events[set] || {};
       const prev = events[set][ed];
-      if (!prev || Number(eid) > prev.id) events[set][ed] = { id: Number(eid), title, results: [] };
+      if (!prev || Number(eid) > prev.id) events[set][ed] = { id: Number(eid), title, results: [], firstSeen: today };
     }
   }
-  // Results: read pages we just fetched, then re-check a few events whose times were still hidden.
+  // Results: read pages we just fetched, then re-read events whose times were still hidden (each run, for
+  // RESULT_RETRY_DAYS after the event was first seen; at most RESULT_RECHECKS pages per run).
   let rechecks = 0;
-  for (const set of Object.keys(events)) {
-    for (const ev of Object.values(events[set])) {
-      if (ev.results && ev.results.length) continue;
-      if ((ev.checks || 0) >= MAX_CHECKS_PER_EVENT) continue;
+  const waiting = [];
+  for (const [set, evs] of Object.entries(events)) {
+    for (const [ed, ev] of Object.entries(evs)) {
+      if (!wantsResults(ev, now)) continue;
       let html = state.pages[ev.id];
       if (!html) {
-        if (rechecks >= RESULT_RECHECKS) continue;
+        if (rechecks >= RESULT_RECHECKS) { waiting.push(`${set} #${ed}`); continue; }
         rechecks++; requests++;
-        const p = await fetchEventPage(ev.id);
-        html = p.html;
+        html = (await fetchPage(ev.id)).html;
       }
-      if (html) {ev.results = parseEventResults(html); ev.checks = (ev.checks || 0) + 1;}
+      if (html) ev.results = parseEventResults(html);
+      if (ev.results && ev.results.length) delete ev.firstSeen;
+      else waiting.push(`${set} #${ed}`);
     }
   }
+  if (waiting.length) REPORT.notes.push(`events: times still hidden for ${waiting.join(', ')}; re-read each run for ${RESULT_RETRY_DAYS} days after first seen.`);
   // Events read before replay ids were collected: re-read them once, a few per run.
   let backfill = 0;
   for (const set of Object.keys(events)) {
     for (const ev of Object.values(events[set])) {
       if (!ev.results || !ev.results.length || ev.replaysChecked || backfill >= REPLAY_BACKFILL) continue;
-      const html = state.pages[ev.id] || (backfill++, requests++, (await fetchEventPage(ev.id)).html);
+      const html = state.pages[ev.id] || (backfill++, requests++, (await fetchPage(ev.id)).html);
       if (!html) continue;
       const fresh = parseEventResults(html);
       if (fresh.length) ev.results = fresh;

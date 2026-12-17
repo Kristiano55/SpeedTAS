@@ -360,7 +360,7 @@
    "uses": [
     "outside"
    ],
-   "tip": "npm test runs the offline self-test. --probe-maps and --probe-tm20 <event> <replay> test TMX search and the TM2020 decoder without saving."
+   "tip": "npm test runs the offline self-test (parsers plus the robot logic with mocked fetches). --probe-maps, --probe-tm20 <event> <replay> and --probe-event <event> test TMX search, the TM2020 decoder and an event page without saving. --trust-decoder accepts a changed TM2020 decoder."
   },
   {
    "id": "p-sheets",
@@ -398,7 +398,7 @@
    "uses": [
     "outside"
    ],
-   "tip": "Event names must look like \"SpeedTAS S3 #4\" or \"SpeedTAS Season 3 #4\" to be recognised."
+   "tip": "Event names must look like \"SpeedTAS S3 #4\" or \"SpeedTAS Season 3 #4\" to be recognised. Event ids that errored (5xx, 429, 403, network) are retried on later runs; events with hidden times are re-read for 14 days after first seen (firstSeen in data/events.json)."
   },
   {
    "id": "p-inputs",
@@ -413,7 +413,7 @@
    "uses": [
     "outside"
    ],
-   "tip": "TMNF and TM2020 replays are numbered separately on TAS Exchange; never mix them. --probe-tm20 <event> <replay> tests one."
+   "tip": "TMNF and TM2020 replays are numbered separately on TAS Exchange; never mix them. --probe-tm20 <event> <replay> tests one. The decoder's SHA-256 is kept in data/tm2020-decoder.json; a changed decoder isn't run until the workflow is started with \"trust the new TM2020 decoder\"."
   },
   {
    "id": "p-maps",
@@ -427,7 +427,8 @@
    ],
    "uses": [
     "outside"
-   ]
+   ],
+   "tip": "S3 TMX maps and TM2020 maps only count when uploaded by an author in MAP_AUTHORS (scripts/lib/config.mjs). A TAS Exchange outage keeps the previous TAS records."
   },
   {
    "id": "p-media",
@@ -455,13 +456,14 @@
    ],
    "uses": [
     "config"
-   ]
+   ],
+   "tip": "Names in the run report (it becomes a GitHub issue) go through safeName: no @, [ ], < >, shown as code."
   },
   {
    "id": "previews",
    "parent": "root",
    "title": "Link previews",
-   "what": "Pictures and pages Discord shows when a link is shared: the site's top-10 image and one share page per player, edition and season, plus the sitemap.",
+   "what": "Pictures and pages Discord shows when a link is shared: the site's top-10 image and one share page per player, edition and season. The sitemap lists only the site itself (share pages redirect).",
    "where": [
     [
      "scripts/og-image.mjs"
@@ -512,7 +514,7 @@
     "previews",
     "checks"
    ],
-   "tip": "\"Run workflow\" has options: sheets only, allow removals, rebuild share pages."
+   "tip": "\"Run workflow\" has options: sheets only, allow removals, rebuild share pages, trust the new TM2020 decoder. The token only reaches the push and issue steps; actions and npm packages are pinned. The Wednesday run also re-enables the workflow so GitHub's 60-day inactivity rule never switches the schedule off."
   },
   {
    "id": "data",
@@ -621,6 +623,8 @@
   "prune": "removes pages that no longer exist",
   "audit": "accessibility check of a page",
   "mapEntry": "one map's details",
-  "probeMaps": "tests the TMX name search"
+  "probeMaps": "tests the TMX name search",
+  "get": "HTTP request with timeout and one 429/503 retry",
+  "checkDecoder": "refuses a changed TM2020 decoder"
  }
 }

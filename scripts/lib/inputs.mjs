@@ -1,8 +1,9 @@
 // scripts/lib/inputs.mjs — Replay inputs: TMNF as TMInterface scripts, TM2020 in the TM2020 TAS format with the seed (decoded sandboxed).
 // Part of scripts/update-data.mjs (see the top of that file for what a run does).
 import { readFile, writeFile, mkdir, readdir, rm } from 'node:fs/promises';
-import { OUT, get, readJson, writeJson } from './common.mjs';
-import { INPUT_FETCHES } from './config.mjs';
+import { createHash } from 'node:crypto';
+import { OUT, REPORT, get, readJson, sleep, writeJson } from './common.mjs';
+import { INPUT_FETCHES, INPUT_PAUSE_MS } from './config.mjs';
 
 export function inputsToScript(list) {
   return list.map((x) => `${(Number(x.time) / 1000).toFixed(2).replace(/\.00$/, '')} ${x.action} ${x.value}`).join('\n') + '\n';
@@ -28,13 +29,32 @@ export async function findTm2020Decoder(fetchText = async (u) => { const r = awa
   throw new Error(`TM2020 input decoder not found on TAS Exchange (${seen.size} scripts checked)`);
 }
 
-export async function tm2020Decoder() {
+/* The decoder is code from TAS Exchange that this job runs. Its SHA-256 is kept in data/tm2020-decoder.json: the
+   first one seen is recorded; a different one is NOT run until someone checks it and starts the workflow with
+   "trust the new TM2020 decoder" (--trust-decoder), which records the new hash. */
+export const DECODER_FILE = `${OUT}/tm2020-decoder.json`;
+
+export function checkDecoder(js, known, trust = false) {
+  const sha256 = createHash('sha256').update(js).digest('hex');
+  if (!known || !known.sha256) return { run: true, record: { sha256 }, note: `TM2020 decoder recorded for the first time (sha256 ${sha256}).` };
+  if (known.sha256 === sha256) return { run: true, record: null };
+  if (trust) return { run: true, record: { sha256 }, note: `TM2020 decoder change accepted (sha256 ${known.sha256} -> ${sha256}).` };
+  return { run: false, record: null, problem: `The TM2020 input decoder on TAS Exchange changed (sha256 ${known.sha256} -> ${sha256}), so it was not run and no TM2020 inputs were saved. If the change looks fine, run "Update results data" by hand with "trust the new TM2020 decoder".` };
+}
+
+export async function tm2020Decoder({ trust = process.argv.includes('--trust-decoder') } = {}) {
   if (TM2020_DECODER) return TM2020_DECODER;
+  const js = await findTm2020Decoder();
+  const known = await readJson(DECODER_FILE, null);
+  const verdict = checkDecoder(js, known, trust);
+  if (verdict.note) REPORT.notes.push(verdict.note);
+  if (!verdict.run) { REPORT.problems.push(verdict.problem); throw new Error('TM2020 decoder changed; not run until trusted'); }
+  if (verdict.record) await writeJson(DECODER_FILE, { ...verdict.record, recorded: new Date().toISOString().slice(0, 10) });
   const { mkdtemp } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const dir = await mkdtemp(join(tmpdir(), 'speedtas-tm2020-'));
-  await writeFile(join(dir, 'decoder.mjs'), await findTm2020Decoder());
+  await writeFile(join(dir, 'decoder.mjs'), js);
   // Reads one replay from stdin, prints {seed, text} (or {error}) as JSON.
   await writeFile(join(dir, 'run.mjs'), `import * as d from './decoder.mjs';
 const chunks = []; for await (const c of process.stdin) chunks.push(c);
@@ -87,6 +107,7 @@ export async function saveTm2020Inputs(evs, budget) {
     if (fetched + failed >= budget) { pending++; continue; }
     try {
       decoder = decoder || await tm2020Decoder();
+      if (INPUT_PAUSE_MS) await sleep(INPUT_PAUSE_MS);
       const res = await get(`https://tmtas.exchange/events/${event}/replays/${replay}/download`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const { text } = await decoder(await res.arrayBuffer());
@@ -96,7 +117,7 @@ export async function saveTm2020Inputs(evs, budget) {
       fetched++;
     } catch (err) {
       failed++; console.warn(`tm20 inputs ${replay}: ${err.message}`);
-      if (/decoder not found/.test(err.message)) { pending += runs.length; break; }
+      if (/decoder not found|decoder changed/.test(err.message)) { pending += runs.length; break; }
     }
   }
   return { fetched, failed, pending };
@@ -125,6 +146,7 @@ export async function saveInputs(events) {
     if (missing[id] && missing[id] > monthAgo) { unavailable++; continue; }
     if (fetched + failed >= INPUT_FETCHES) { pending++; continue; }
     try {
+      if (INPUT_PAUSE_MS) await sleep(INPUT_PAUSE_MS);
       const res = await get(`https://tmtas.exchange/api/replayData?id=${id}&inputs=true`);
       if (res.status === 404) { missing[id] = new Date().toISOString().slice(0, 10); unavailable++; continue; }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

@@ -81,9 +81,10 @@ async function main() {
   const namesFor = (key) => [...new Set((key === 'tm20' ? ['tm20'] : [key, 's3', 's2', 's1']).flatMap((k) => (datasets[k] ? datasets[k].players : [])))];
   for (const [set, key] of Object.entries(AUTO_IMPORT)) {
     if (!datasets[key]) continue;
-    const { data, added, unknown } = autoImport(datasets[key], events[set], aliases, namesFor(key));
+    const { data, added, unknown, ties } = autoImport(datasets[key], events[set], aliases, namesFor(key));
     datasets[key] = data;
     if (added.length) console.log(`${key}: auto-imported edition(s) ${added.join(', ')} from TAS Exchange` + (unknown.length ? ` (new or unrecognised names: ${unknown.join(', ')})` : ''));
+    if (ties.length) REPORT.warnings.push(`${key}: equal times share a place until the sheet has the edition; check the precise time (in game or TAS Exchange's precise time checker) and fill in the sheet: ${ties.map(safeName).join('; ')}.`);
     if (unknown.length) REPORT.warnings.push(`${key}: TAS Exchange names not matched to a sheet player (shown as typed until the sheet has them): ${unknown.map(safeName).join(', ')}.`);
   }
   // Each event result gets the sheet name it belongs to ("player"), so the site can match times, replays and inputs.
@@ -194,6 +195,7 @@ function selftest() {
   assert(al.midnighteuphoria === 'Midnight', 'alias learning');
   const imp = autoImport(ds.s3, evs.s3, al, ['Midnight', 'Rio']);
   assert(imp.added[0] === '1' && imp.data.editions[0].results.Rio === 1 && imp.data.editions[0].results.Midnight === 1 && imp.data.editions[0].results.NewGuy === 3 && imp.data.editions[0].auto, 'auto import (ties share a place)');
+  assert(imp.ties.length === 1 && imp.ties[0] === '#1 Rio and Midnight (9.10)', 'auto import lists ties');
   assert(autoImport({ editions: [{ edition: '1', results: { X: 1 } }], players: ['X'] }, evs.s3, al, ['X']).added.length === 0, 'sheet wins');
   assert(editionFromMapName('SpeedTAS 2 #7') === '7' && editionFromMapName('SpeedTAS nº12') === '12' && editionFromMapName('SpeedTAS n43') === '43' && editionFromMapName('SpeedTAS nº4 Mini_Trial') === '4' && editionFromMapName(' SpeedTAS GS Edition') === null && editionFromMapName('SpeedTAS #100') === '100', 'map names');
   assert(JSON.stringify(videoEdition('SpeedTAS 2 #26', '2026-11-01')) === '{"set":"s2","ed":"26"}', 'video title s2');

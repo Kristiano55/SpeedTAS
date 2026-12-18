@@ -405,11 +405,11 @@ scripts/update-data.mjs is the run order (sheets, events, auto-import, inputs, m
 
 Good to know: npm test runs the offline self-test (parsers plus the robot logic with mocked fetches). --probe-maps, --probe-tm20 <event> <replay> and --probe-event <event> test TMX search, the TM2020 decoder and an event page without saving. --trust-decoder accepts a changed TM2020 decoder.
 
-- `scripts/update-data.mjs` lines 1–360:
+- `scripts/update-data.mjs` lines 1–362:
   - `main` 37 — one full data run
-  - `selftest` 175 — offline parser tests
-  - `selftestRobot` 228
-  - `probeMaps` 327 — tests the TMX name search
+  - `selftest` 176 — offline parser tests
+  - `selftestRobot` 230
+  - `probeMaps` 329 — tests the TMX name search
 
 Uses: Outside services
 Used by: GitHub Actions
@@ -446,11 +446,11 @@ Good to know: Event names must look like "SpeedTAS S3 #4" or "SpeedTAS Season 3 
   - `migrateEventState` 52
   - `wantsResults` 66
   - `updateEvents` 72 — scans TAS Exchange events
-- `scripts/lib/names.mjs` lines 1–73:
+- `scripts/lib/names.mjs` lines 1–75:
   - `oneLetterApart` 7
   - `learnAliases` 14 — learns name spellings
   - `resolveName` 41 — TAS Exchange name to sheet name
-  - `autoImport` 52 — results from times before the sheet
+  - `autoImport` 53 — results from times before the sheet
 
 Uses: Outside services
 

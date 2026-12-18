@@ -48,10 +48,11 @@ export function resolveName(entrant, sheetNames, aliases) {
 
 export const toSeconds = (t) => { const m = String(t).match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/); return m ? (m[1] ? +m[1] * 60 : 0) + parseFloat(m[2]) : null; };
 
-/* Adds every finished event that the sheet doesn't have yet. Placements come from the times (ties share a place). */
+/* Adds every finished event that the sheet doesn't have yet. Placements come from the times. Equal shown times share a
+   place and are listed in `ties`: the rule is the precise time (in game or TAS Exchange's checker), which the board doesn't show. */
 export function autoImport(data, evs, aliases, allNames) {
   const have = new Set(data.editions.filter((e) => !e.auto).map((e) => e.edition));
-  const added = [], unknown = new Set();
+  const added = [], unknown = new Set(), ties = [];
   for (const [ed, ev] of Object.entries(evs || {})) {
     if (have.has(ed) || !ev.results || ev.results.length < 2) continue;
     const timed = ev.results.map((r) => ({ ...r, secs: toSeconds(r.time) })).filter((r) => r.secs != null).sort((a, b) => a.secs - b.secs);
@@ -63,11 +64,12 @@ export function autoImport(data, evs, aliases, allNames) {
       if (!name) { name = r.entrant; unknown.add(r.entrant); }
       r.name = name;
       if (!(name in results)) results[name] = place;
+      if (i && r.secs === timed[i - 1].secs) ties.push(`#${ed} ${timed[i - 1].name} and ${name} (${r.time})`);
     });
     added.push({ edition: ed, results, auto: true, event: ev.id });
   }
   const editions = [...data.editions.filter((e) => !e.auto), ...added].sort((a, b) => (parseFloat(a.edition) || 0) - (parseFloat(b.edition) || 0));
   const players = [...data.players];
   added.forEach((e) => Object.keys(e.results).forEach((n) => { if (!players.includes(n)) players.push(n); }));
-  return { data: { ...data, editions, players }, added: added.map((e) => e.edition), unknown: [...unknown] };
+  return { data: { ...data, editions, players }, added: added.map((e) => e.edition), unknown: [...unknown], ties };
 }

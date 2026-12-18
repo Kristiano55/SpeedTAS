@@ -1,4 +1,12 @@
     /* ============ COMPUTE STATS ============ */
+    /* Season tie-break: <0 when placements `a` beat `b` (more wins, then more 2nds, 3rds…); 0 = still level. */
+    function countback(a, b) {
+      for (let place = 1; place <= Math.max(0, ...a, ...b); place++) {
+        const d = b.filter(x => x === place).length - a.filter(x => x === place).length;
+        if (d) return d;
+      }
+      return 0;
+    }
     function computeAll(data) {
       const players = {}; // name -> stats object
       data.players.forEach(name => {
@@ -93,7 +101,9 @@
       }
 
       // ranking + movement (rank now vs rank excluding last edition)
-      const ranked = Object.values(players).filter(p => p.played > 0).sort((a, b) => b.points - a.points);
+      // Equal points: most wins, then most 2nds, 3rds… (countback, Kris 18 Dec 2026), over the results that count
+      const counted = p => p.history.filter(h => !h.dropped).map(h => h.placement);
+      const ranked = Object.values(players).filter(p => p.played > 0).sort((a, b) => b.points - a.points || countback(counted(a), counted(b)));
       ranked.forEach((p, i) => p.rank = i + 1);
 
       const editionsMinusLast = data.editions.slice(0, -1);
@@ -105,7 +115,9 @@
       } else editionsMinusLast.forEach(ed => Object.entries(ed.results).forEach(([name, place]) => {
         prevPoints[name] = (prevPoints[name] || 0) + pointsFor(place);
       }));
-      const prevRanked = Object.entries(prevPoints).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+      // shortcut: countback here uses every earlier result (not only the counted ones); it only moves the movement arrow
+      const prevPlaces = {}; editionsMinusLast.forEach(ed => Object.entries(ed.results).forEach(([name, place]) => {(prevPlaces[name] = prevPlaces[name] || []).push(place);}));
+      const prevRanked = Object.entries(prevPoints).sort((a, b) => b[1] - a[1] || countback(prevPlaces[a[0]], prevPlaces[b[0]])).map(x => x[0]);
       const prevRankMap = {}; prevRanked.forEach((name, i) => prevRankMap[name] = i + 1);
       ranked.forEach(p => {
         const prevRank = prevRankMap[p.name];

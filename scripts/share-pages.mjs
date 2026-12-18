@@ -251,7 +251,6 @@ for (const game of ['tmnf', 'tm20']) {
   const prefix = game === 'tm20' ? 'share/tm20' : 'share', hashGame = game === 'tm20' ? '#/tm20' : '#';
   index[game] = {};
   // While Season 3 has no results the home page shows Season 2's final standings; that is where its share page goes.
-  const offSeason = game === 'tmnf' && !seasons.some((s) => s.key === 's3');
   for (const s of seasons) {
     if (game === 'tmnf') await page.evaluate((k) => setSeasonTheme(k), s.key);
     const th = game === 'tm20' ? theme : await page.evaluate(() => ({ accent: getComputedStyle(document.body).getPropertyValue('--accent').trim() }));
@@ -262,7 +261,7 @@ for (const game of ['tmnf', 'tm20']) {
     // season table
     const top3 = s.players.slice(0, 3);
     await emit(`${prefix}/s/${s.key}`, {
-      target: `${SITE}${game === 'tm20' ? '#/tm20' : s.key === 's3' || (offSeason && s.key === 's2') ? '#/' : `#/players/${s.key}`}`,
+      target: `${SITE}${game === 'tm20' ? '#/tm20' : s.key === 's3' ? '#/' : `#/standings/${s.key}`}`,
       title: `${s.label} standings · SpeedTAS`,
       description: `${PLACE_WORDS.map((m, i) => (top3[i] ? `${m} ${top3[i].name} ${top3[i].points}` : '')).filter(Boolean).join(' · ')} · ${s.editions} editions, ${s.players.length} players. Full table, results, records and rivalries.`,
       alt: `${s.label} top 10 standings`, html: seasonCard(s, cardTheme), fillWith: { avatars: s.players.slice(0, 10).map((p) => [p.name, 44]) },

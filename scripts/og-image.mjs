@@ -22,22 +22,34 @@ const PODIUM = { 1: '#ffcf3f', 2: '#d5dbe3', 3: '#e08a4f' };
 const readJson = async (f, d) => { try { return JSON.parse(await readFile(f, 'utf8')); } catch { return d; } };
 
 /* Same ranking as computeAll() in index.html: counted points, highest first; equal points keep the sheet order. */
+/* Season tie-break, same as countback() on the site: more wins, then more 2nds, 3rds… */
+export function countbackPlaces(a, b) {
+  for (let place = 1; place <= Math.max(0, ...a, ...b); place++) {
+    const d = b.filter((x) => x === place).length - a.filter((x) => x === place).length;
+    if (d) return d;
+  }
+  return 0;
+}
+
 export function standings(data, bestOf) {
   const players = new Map();
-  const get = (name) => { if (!players.has(name)) players.set(name, { name, pts: [], wins: 0, podiums: 0 }); return players.get(name); };
+  const get = (name) => { if (!players.has(name)) players.set(name, { name, pts: [], places: [], wins: 0, podiums: 0 }); return players.get(name); };
   (data.players || []).forEach(get);
   for (const ed of data.editions || []) {
     for (const [name, place] of Object.entries(ed.results)) {
       const p = get(name);
       p.pts.push(POINTS[place] ?? 0);
+      p.places.push(place);
       if (place === 1) p.wins++;
       if (place <= 3) p.podiums++;
     }
   }
   return [...players.values()].filter((p) => p.pts.length).map((p) => {
     const counted = bestOf ? [...p.pts].sort((a, b) => b - a).slice(0, bestOf) : p.pts;
-    return { name: p.name, points: counted.reduce((a, b) => a + b, 0), wins: p.wins, podiums: p.podiums, played: p.pts.length };
-  }).sort((a, b) => b.points - a.points).map((p, i) => ({ ...p, rank: i + 1 }));
+    // the counted results are the best places, so countback (most wins, then 2nds…) uses those
+    const places = [...p.places].sort((a, b) => a - b).slice(0, bestOf || undefined);
+    return { name: p.name, points: counted.reduce((a, b) => a + b, 0), wins: p.wins, podiums: p.podiums, played: p.pts.length, places };
+  }).sort((a, b) => b.points - a.points || countbackPlaces(a.places, b.places)).map((p, i) => ({ ...p, rank: i + 1 }));
 }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

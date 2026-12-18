@@ -198,6 +198,15 @@ try {
   check(await d.evaluate(() => (document.querySelector('#nav a[aria-current="page"]') || {}).dataset?.route === '/players'), 'profile highlights Players in the menu');
   await go(d, '#/edition/s2/5', 2500);
   check(await d.evaluate(() => (document.querySelector('#nav a[aria-current="page"]') || {}).dataset?.route === '/history'), 'edition page highlights History in the menu');
+  await go(d, '#/standings/s1', 3000);
+  check(/Season 1 final standings/i.test(await h1(d)), `#/standings/s1 shows Season 1 final standings ("${(await h1(d)).trim()}")`);
+  check(await d.evaluate(() => { // 23 pts each: Kristiano has a win, Magnus none (countback)
+    const names = [...document.querySelectorAll('#leaderboardTable tbody tr b')].map((b) => b.textContent);
+    return names.indexOf('Kristiano') > -1 && names.indexOf('Kristiano') < names.indexOf('Magnus');
+  }), 'equal season points: more wins ranks higher');
+  check(await d.evaluate(() => !!document.querySelector('[data-table-season="s1"].active') && !document.getElementById('liveSlot')), 'season page marks its season and has no live banner');
+  await d.click('[data-table-season="s2"]'); await d.waitForTimeout(2000);
+  check(/Season 2/i.test(await h1(d)), 'season switcher opens Season 2');
   await go(d, '#/', 1500);
   await go(d, '#/videos', 2500);
   check(await d.evaluate(() => document.querySelectorAll('.video-card').length > 0), 'videos list from the saved file when YouTube is down');

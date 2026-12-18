@@ -314,6 +314,9 @@ async function selftestRobot() {
     assert(safeName('@everyone [x](y) <b>`') === '`everyone x(y) b`', 'safe names');
     // Link previews: no emoji, and "$" in a name survives the meta tag update.
     const og = await import('./og-image.mjs');
+    const st = (eds) => og.standings({ players: [], editions: eds.map((results, i) => ({ edition: String(i + 1), results })) }, null).map((p) => `${p.name}${p.points}`).join();
+    assert(st([{ Y: 2, X: 1 }, { Y: 3, X: 6 }]) === 'X13,Y13', 'season tie-break: more wins first');
+    assert(st([{ B: 3, A: 2 }, { B: 4, A: 2 }, { B: 6 }]) === 'A14,B14', 'season tie-break: then more 2nds');
     const d = og.descriptionFor({ info: { label: 'Season 2' }, ranked: [{ name: 'A$1', points: 9 }, { name: 'B', points: 5 }], editionsRun: 2, final: true });
     assert(/^Season 2 final standings: 1st A\$1 9, 2nd B 5\./.test(d) && !/\p{Extended_Pictographic}/u.test(d), 'og description');
     const meta = og.applyMeta('<meta property="og:description" content="old"><meta name="twitter:description" content="old">', { img: 'i', site: 's', description: 'P$1 $& $$' });

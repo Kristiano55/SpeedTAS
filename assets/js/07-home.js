@@ -1,18 +1,28 @@
     /* ============ RENDER: HOME ============ */
     let HOME_ARCHIVE = null, HOME_ARCHIVE_FAILED = false;
-    function renderHome() {
-      if (isOffSeason() && !HOME_ARCHIVE && !HOME_ARCHIVE_FAILED) {
+    /* pageKey: a finished TMNF season's final standings (#/standings/s1); none = the home page. */
+    let HOME_PAGE = null, PAGE_ARCHIVE = null;
+    function renderHome(pageKey) {
+      HOME_PAGE = pageKey && pageKey !== curKey() && GAME === 'tmnf' ? pageKey : null;
+      if (HOME_PAGE && (!PAGE_ARCHIVE || PAGE_ARCHIVE.key !== HOME_PAGE)) {
+        main.innerHTML = loaderHTML(`Loading ${escapeHtml(SEASON_INFO[HOME_PAGE].label)} final standings…`);
+        const live = renderTicket(), key = HOME_PAGE;
+        loadSeasonData(key).then(d => {PAGE_ARCHIVE = {key, data: d}; if (live()) renderHome(key);}).catch(err => {if (live()) seasonError(err);});
+        return;
+      }
+      if (!HOME_PAGE && isOffSeason() && !HOME_ARCHIVE && !HOME_ARCHIVE_FAILED) {
         main.innerHTML = loaderHTML(`Loading ${escapeHtml(SEASON_INFO[ARCHIVE_DEFAULT].label)} final standings…`);
         const live = renderTicket(), done = () => {if (live()) renderHome();};
         // Season 1 too (first-timers need it), in parallel, so the page is drawn once instead of twice
         Promise.all([loadSeasonData(ARCHIVE_DEFAULT).then(d => {HOME_ARCHIVE = d;}).catch(err => {console.warn('Off-season archive unavailable; showing the empty current season.', err); HOME_ARCHIVE_FAILED = true;}), loadSeason1().catch(() => {})]).then(done);
         return;
       }
-      const archive = isOffSeason() ? HOME_ARCHIVE : null; // Season 2 data while Season 3 has no results
+      const archive = HOME_PAGE ? PAGE_ARCHIVE.data : isOffSeason() ? HOME_ARCHIVE : null; // Season 2 data while Season 3 has no results
+      const aKey = HOME_PAGE || ARCHIVE_DEFAULT;
       const D = archive || RAW;
-      const homeKey = archive ? ARCHIVE_DEFAULT : curKey();
-      const sk = archive ? ARCHIVE_DEFAULT + '/' : ''; // season prefix for player/edition links
-      setSeasonTheme(archive ? ARCHIVE_DEFAULT : null);
+      const homeKey = archive ? aKey : curKey();
+      const sk = archive ? aKey + '/' : ''; // season prefix for player/edition links
+      setSeasonTheme(archive ? aKey : null);
       const {players, editionOrder, ranked} = computeAll(D);
       const totalEditions = D.editions.length;
       const totalPlayers = ranked.length;
@@ -67,7 +77,7 @@
       /* The champion banner above already names the season champion, so the side panel skips its own champion note then. */
       const outcome = GAME === 'tmnf' ? seasonOutcome(homeKey, D) : null;
       const notes = [
-        leader && !(outcome && outcome.champion) ? `<div class="note"><div><div class="panel-label">${archive ? E(SEASON_INFO[ARCHIVE_DEFAULT].label) + ' champion' : seasonDone ? E(infoNow.label) + ' champion' : 'Championship leader'}</div><div class="note-title">${playerLink(leader.name)}</div></div><div class="note-fig">${leader.points} pts</div><div class="note-detail">${runnerUp ? (leader.points - runnerUp.points) + ' pt lead over ' + E(runnerUp.name) : 'No challenger yet'} · ${plural(leader.wins, 'win')}</div></div>` : '',
+        leader && !(outcome && outcome.champion) ? `<div class="note"><div><div class="panel-label">${archive ? E(SEASON_INFO[aKey].label) + ' champion' : seasonDone ? E(infoNow.label) + ' champion' : 'Championship leader'}</div><div class="note-title">${playerLink(leader.name)}</div></div><div class="note-fig">${leader.points} pts</div><div class="note-detail">${runnerUp ? (leader.points - runnerUp.points) + ' pt lead over ' + E(runnerUp.name) : 'No challenger yet'} · ${plural(leader.wins, 'win')}</div></div>` : '',
         `<div class="note"><div><div class="panel-label">Closest battle</div><div class="note-title">${closestPair ? `<a href="#/versus/${homeKey}/${enc(closestPair[0].name)}/${enc(closestPair[1].name)}">${E(closestPair[0].name)} vs ${E(closestPair[1].name)}</a>` : 'Not yet'}</div></div><div class="note-fig">${closestPair ? closestGap + ' pt gap' : ''}</div><div class="note-detail">${closestPair ? 'P' + closestPair[0].rank + ' against P' + closestPair[1].rank + ' in the standings' : 'Needs two players on ' + CLOSEST_MIN_POINTS + '+ points'}</div></div>`,
         `<div class="note"><div><div class="panel-label">Biggest climber</div><div class="note-title">${climber ? playerLink(climber.name) : 'No movement yet'}</div></div><div class="note-fig up">${climber ? '▲ ' + climber.movement : ''}</div><div class="note-detail">${climber ? plural(climber.movement, 'place') + ' gained after Edition ' + E(latestEdition?.edition || '—') : 'Rank shifts appear after another edition'}</div></div>`,
         `<div class="note"><div><div class="panel-label">First-timers</div><div class="note-title">${debutants.length ? debutants.map(E).join(', ') : (latestEdition ? 'No debuts' : 'Not yet')}</div></div><div class="note-avs">${debutants.slice(0, 4).map(name => avatarHTML(name, 26)).join('')}</div><div class="note-detail">${debutants.length ? 'Welcome to the SpeedTAS grid' : (latestEdition ? 'Every racer in the latest edition had competed before' : 'New names show up here after each edition')}</div></div>`
@@ -77,11 +87,13 @@
       const preSeason = info && !RAW.editions.length;
       const bestOfNote = !archive && info && info.bestOf ? `Only each player's best ${info.bestOf} of ${info.editions} results count.` : '';
       main.innerHTML = `
-    ${GAME === 'tmnf' ? '<div id="liveSlot"></div>' : ''}
+    ${GAME === 'tmnf' && !HOME_PAGE ? '<div id="liveSlot"></div>' : ''}
     <header class="page-head">
-      ${archive ? `<div class="kicker">${gameName} · Off-season${archive.savedCopy ? ' · Saved copy' : ''} · ${startAnnounced(info) ? `${E(info.label)} starts ${E(fmtLisbonDay(info.start))}` : `${E(info.label)} coming soon`}</div>
-      <h1>${E(SEASON_INFO[ARCHIVE_DEFAULT].label)} <em>final standings</em></h1>
-      <p>One hour to TAS a map, fastest run wins. Until ${E(info.label)} starts, here's how ${E(SEASON_INFO[ARCHIVE_DEFAULT].label)} finished after ${plural(totalEditions, 'edition')}.</p>` : `<div class="kicker">${gameName} · ${info && info.editions ? `${totalEditions} of ${info.editions} editions run` : plural(totalEditions, 'edition') + ' run'}</div>
+      ${HOME_PAGE ? `<div class="kicker">${gameName} · Season archive</div>
+      <h1>${E(SEASON_INFO[aKey].label)} <em>final standings</em></h1>
+      <p>How ${E(SEASON_INFO[aKey].label)} finished after ${plural(totalEditions, 'edition')}. Equal points are split by most wins, then most 2nd places, and so on.</p>` : archive ? `<div class="kicker">${gameName} · Off-season${archive.savedCopy ? ' · Saved copy' : ''} · ${startAnnounced(info) ? `${E(info.label)} starts ${E(fmtLisbonDay(info.start))}` : `${E(info.label)} coming soon`}</div>
+      <h1>${E(SEASON_INFO[aKey].label)} <em>final standings</em></h1>
+      <p>One hour to TAS a map, fastest run wins. Until ${E(info.label)} starts, here's how ${E(SEASON_INFO[aKey].label)} finished after ${plural(totalEditions, 'edition')}.</p>` : `<div class="kicker">${gameName} · ${info && info.editions ? `${totalEditions} of ${info.editions} editions run` : plural(totalEditions, 'edition') + ' run'}</div>
       <h1>${E(S2L())} <em>${seasonDone ? 'final standings' : 'standings'}</em></h1>
       <p>${seasonDone ? `One hour to TAS a map, fastest run wins. ${E(info.label)} is complete: here's how all ${info.editions} editions finished.${bestOfNote ? ' ' + E(bestOfNote) : ''}` : `One hour to TAS a map, fastest run wins. Live championship standings, the latest result and every battle worth watching.${bestOfNote ? ' ' + E(bestOfNote) : ''}`}</p>`}
     </header>
@@ -90,7 +102,7 @@
     <div class="home-grid">
       <article class="panel latest" aria-label="Latest edition result">
         <div class="latest-head">
-          <div><div class="panel-label">${archive ? E(SEASON_INFO[ARCHIVE_DEFAULT].label) + ' finale' : 'Latest result'}</div><h2>${latestEdition ? 'Edition ' + E(latestEdition.edition) : (preSeason ? (startAnnounced(info) ? `${E(info.label)} starts ${E(fmtLisbonDay(info.start))}` : `${E(info.label)} coming soon`) : 'Waiting for the first result')}</h2>${preSeason && !archive ? `<p class="latest-sub">The opening edition's podium appears here right after the race.</p>` : ''}</div>
+          <div><div class="panel-label">${archive ? E(SEASON_INFO[aKey].label) + ' finale' : 'Latest result'}</div><h2>${latestEdition ? 'Edition ' + E(latestEdition.edition) : (preSeason ? (startAnnounced(info) ? `${E(info.label)} starts ${E(fmtLisbonDay(info.start))}` : `${E(info.label)} coming soon`) : 'Waiting for the first result')}</h2>${preSeason && !archive ? `<p class="latest-sub">The opening edition's podium appears here right after the race.</p>` : ''}</div>
           ${latestEdition ? `<a class="btn" href="#/edition/${sk}${enc(latestEdition.edition)}">Full results →</a>` : ''}
         </div>
         ${latestEdition && latestPodium.length ? `<div class="panel-label podium-label">Edition ${E(latestEdition.edition)} podium</div>` : ''}
@@ -126,7 +138,7 @@
 
     <section>
       <div class="head-row">
-        <h2 class="section-title">${archive || seasonDone ? 'Final table' : 'Championship table'}</h2>${!archive && info && info.bestOf ? `<span class="head-note">Best ${info.bestOf} of ${info.editions} count · dropped results are struck through</span>` : ''}
+        <h2 class="section-title">${archive || seasonDone ? 'Final table' : 'Championship table'}</h2>${GAME === 'tmnf' ? seasonSeg(homeKey, 'table-season', seasonOptions().filter(([k]) => !(isOffSeason() && k === curKey()))) : ''}${!archive && info && info.bestOf ? `<span class="head-note">Best ${info.bestOf} of ${info.editions} count · dropped results are struck through</span>` : ''}
         <div class="toolbar-group">
           <div class="seg" role="group" aria-label="Leaderboard range">
             <button type="button" class="filter-btn ${range === 'all' ? 'active' : ''}" data-filter="all" aria-pressed="${range === 'all'}">All editions</button>
@@ -184,9 +196,12 @@
   `;
 
       setupSortableTable(board);
-      document.querySelectorAll('.filter-btn').forEach(b => {
-        b.addEventListener('click', () => {leaderboardFilter = b.dataset.filter; renderHome();});
+      main.querySelectorAll('[data-filter]').forEach(b => {
+        b.addEventListener('click', () => {leaderboardFilter = b.dataset.filter; renderHome(HOME_PAGE);});
       });
+      main.querySelectorAll('[data-table-season]').forEach(b => b.addEventListener('click', () => {
+        const k = b.dataset.tableSeason; goSeason(k === viewKey() ? '/' : '/standings/' + k); // the home page already shows viewKey()
+      }));
       document.getElementById('exportCsv').addEventListener('click', () => exportLeaderboardCSV(sorted));
       const more = document.getElementById('boardMore');
       if (more) more.addEventListener('click', () => {
@@ -198,9 +213,9 @@
       if (GAME === 'tmnf') bindHonors(homeKey, D);
 
       startCountdown();
-      if (GAME === 'tmnf') startLiveBanner();
+      if (GAME === 'tmnf' && !HOME_PAGE) startLiveBanner();
       const live = renderTicket();
-      if (archivesPending) Promise.all([loadSeason1(), loadSeason2()]).catch(() => {}).then(() => {if (live()) renderHome();});
+      if (archivesPending) Promise.all([loadSeason1(), loadSeason2()]).catch(() => {}).then(() => {if (live()) renderHome(HOME_PAGE);});
       renderProgressChart(players, editionOrder, ranked);
       if (latestEdition) fillLatestMap(homeKey, latestEdition, sk);
     }
@@ -252,7 +267,7 @@
           if (sortState.key === th.dataset.key) sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc';
           else {sortState.key = th.dataset.key; sortState.dir = 'desc';}
           const key = th.dataset.key;
-          renderHome();
+          renderHome(HOME_PAGE);
           // renderHome rebuilds the table, so hand keyboard focus back to the header that was used
           const again = document.querySelector(`#leaderboardTable th[data-key="${key}"]`); if (again) again.focus();
         };

@@ -63,6 +63,9 @@
       if (route.length === 0) {
         activate('/');
         renderHome();
+      } else if (route[0] === 'standings') {
+        activate('/');
+        renderHome(seasonArg(route[1]) === viewKey() ? undefined : seasonArg(route[1]));
       } else if (route[0] === 'players') {
         activate('/players');
         renderPlayers(seasonArg(route[1], ['both']));

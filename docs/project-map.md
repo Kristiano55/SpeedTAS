@@ -551,7 +551,7 @@ npm run check: stamps assets, rebuilds this map, runs the self-test and site-che
 
 Good to know: After changing code: npm run check, then commit index.html and docs/project-map.md with the change.
 
-- `scripts/site-check.mjs` lines 1–242:
+- `scripts/site-check.mjs` lines 1–247:
   - `audit` 19 — accessibility check of a page
   - `newPage` 45
 - `scripts/stamp-assets.mjs` lines 1–17

@@ -188,6 +188,11 @@ try {
   check(await d.evaluate(() => document.querySelectorAll('.map-tile').length > 0 && !/[\u{1F300}-\u{1FAFF}]/u.test(document.querySelector('main').textContent)), 'maps page has tiles and no emoji');
   await go(d, '#/tm20/history/s1', 3000);
   check(await d.evaluate(() => /TM2020/.test(document.querySelector('.kicker').textContent)), '#/tm20/history/s1 stays on TM2020 data');
+  await go(d, '#/player/all/xinferno', 3000); // S1 "Inferno" + S2 "xinferno", merged by the one-letter rule
+  check(await d.evaluate(() => /^P\d+$/.test((document.querySelector('.rank-tag .pos') || {}).textContent || '')), 'all-time profile of a one-letter rename shows its all-time position');
+  check(await d.evaluate(() => (document.querySelector('#nav a[aria-current="page"]') || {}).dataset?.route === '/players'), 'profile highlights Players in the menu');
+  await go(d, '#/edition/s2/5', 2500);
+  check(await d.evaluate(() => (document.querySelector('#nav a[aria-current="page"]') || {}).dataset?.route === '/history'), 'edition page highlights History in the menu');
   await go(d, '#/', 1500);
   await go(d, '#/videos', 2500);
   check(await d.evaluate(() => document.querySelectorAll('.video-card').length > 0), 'videos list from the saved file when YouTube is down');

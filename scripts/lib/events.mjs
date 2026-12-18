@@ -1,7 +1,8 @@
 // scripts/lib/events.mjs — TAS Exchange events: titles, results, times, replay ids (port of the Worker).
 // Part of scripts/update-data.mjs (see the top of that file for what a run does).
-import { REPORT, get } from './common.mjs';
-import { EVENT_LOOKAHEAD, EVENT_RETRY_MAX, EVENT_SCAN_FROM, EVENT_SCAN_KNOWN, EVENT_SETS, REPLAY_BACKFILL, RESULT_RECHECKS, RESULT_RETRY_DAYS } from './config.mjs';
+import { REPORT, get, safeName } from './common.mjs';
+import { byExpectedAuthor } from './maps.mjs';
+import { EVENT_HOSTS, EVENT_LOOKAHEAD, EVENT_RETRY_MAX, EVENT_SCAN_FROM, EVENT_SCAN_KNOWN, EVENT_SETS, REPLAY_BACKFILL, RESULT_RECHECKS, RESULT_RETRY_DAYS } from './config.mjs';
 
 export const stripTags = (s) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
 
@@ -22,6 +23,13 @@ export function parseEventResults(html) {
     results.push({ pos: parseInt(pos[1], 10), entrant: cells[1], time: cells[2], ...(replay ? { replay: Number(replay[1]) } : {}) });
   }
   return results;
+}
+
+/* The host from the line under the title ("SpeedTAS Season2 #45 by Kristiano · TMNF / TMUF"); '' when not found. */
+export function extractHost(html) {
+  const text = stripTags(html.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<title>[\s\S]*?<\/title>/i, ' '));
+  const m = text.match(/SpeedTAS[^·•]*?#\s*\d+\s+by\s+([^·•]+?)\s*[·•]/i);
+  return m ? m[1] : '';
 }
 
 export const editionOf = (title) => { const m = title.match(/#\s*0*(\d+)/); return m ? m[1] : null; };
@@ -66,11 +74,17 @@ export async function updateEvents(state, events, { fetchPage = fetchEventPage, 
   const today = now.toISOString().slice(0, 10);
   migrateEventState(events, now);
   state.retry = state.retry || {};
+  state.hosts = state.hosts || {}; // event id -> host as last read, so a skipped event stays skipped on later runs
   const ids = Object.keys(state.titles).map(Number);
   // First run: walk every id from EVENT_SCAN_FROM. Later runs: ids that errored before, then ids past the newest known event.
   let missRun = 0, reached = 0, errors = 0, refused = 0;
   const seen = (bid, p) => {
-    if (p.html) { state.titles[bid] = extractTitle(p.html); state.pages[bid] = p.html; delete state.retry[bid]; reached++; return true; }
+    if (p.html) {
+      state.titles[bid] = extractTitle(p.html); state.pages[bid] = p.html; delete state.retry[bid]; reached++;
+      const host = extractHost(p.html);
+      if (host) state.hosts[bid] = host; else delete state.hosts[bid];
+      return true;
+    }
     if (p.missing) { delete state.retry[bid]; reached++; return false; }
     errors++;
     if (p.error === 403 || p.error === 429) refused++;
@@ -101,17 +115,26 @@ export async function updateEvents(state, events, { fetchPage = fetchEventPage, 
     throw new Error(`TAS Exchange did not answer (${errors} failed requests)`);
   }
   if (errors) REPORT.warnings.push(`TAS Exchange: ${errors} event page(s) failed${refused ? ` (${refused} refused with 403/429)` : ''}; retried next run.`);
-  // Match titles to editions; keep the highest id when an edition was posted twice.
+  // Match titles to editions; keep the highest id when an edition was posted twice. Events hosted by someone not in
+  // EVENT_HOSTS are skipped (already stored events are never removed); a page without a host line is kept.
+  const noHost = [];
   for (const [eid, title] of Object.entries(state.titles)) {
     for (const [set, re] of Object.entries(EVENT_SETS)) {
       if (!re.test(title)) continue;
       const ed = editionOf(title);
       if (!ed) continue;
+      const host = state.hosts[eid], fresh = eid in state.pages;
+      if (host && !byExpectedAuthor([host], EVENT_HOSTS)) {
+        if (fresh) REPORT.warnings.push(`TAS Exchange event ${eid} ${safeName(title)} is hosted by ${safeName(host)}, not ${EVENT_HOSTS.join(' or ')}; skipped. Add the host to EVENT_HOSTS in scripts/lib/config.mjs if it is official.`);
+        continue;
+      }
+      if (!host && fresh) noHost.push(`${eid} ${safeName(title)}`);
       events[set] = events[set] || {};
       const prev = events[set][ed];
       if (!prev || Number(eid) > prev.id) events[set][ed] = { id: Number(eid), title, results: [], firstSeen: today };
     }
   }
+  if (noHost.length) REPORT.warnings.push(`TAS Exchange event(s) with no "by <host> ·" line on the page (kept; check they are official, the page layout may have changed): ${noHost.join(', ')}.`);
   // Results: read pages we just fetched, then re-read events whose times were still hidden (each run, for
   // RESULT_RETRY_DAYS after the event was first seen; at most RESULT_RECHECKS pages per run).
   let rechecks = 0;

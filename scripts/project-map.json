@@ -398,7 +398,7 @@
    "uses": [
     "outside"
    ],
-   "tip": "Event names must look like \"SpeedTAS S3 #4\" or \"SpeedTAS Season 3 #4\" to be recognised. Event ids that errored (5xx, 429, 403, network) are retried on later runs; events with hidden times are re-read for 14 days after first seen (firstSeen in data/events.json)."
+   "tip": "Event names must look like \"SpeedTAS S3 #4\" or \"SpeedTAS Season 3 #4\" to be recognised, and be hosted by someone in EVENT_HOSTS (scripts/lib/config.mjs; read from the \"... by <host> ·\" line); other hosts are skipped and reported. Event ids that errored (5xx, 429, 403, network) are retried on later runs; events with hidden times are re-read for 14 days after first seen (firstSeen in data/events.json)."
   },
   {
    "id": "p-inputs",
@@ -600,6 +600,7 @@
   "readSchedule": "reads the schedule from 01-config.js",
   "writeReport": "run report + commit message",
   "updateEvents": "scans TAS Exchange events",
+  "extractHost": "event host from the page",
   "autoImport": "results from times before the sheet",
   "learnAliases": "learns name spellings",
   "resolveName": "TAS Exchange name to sheet name",

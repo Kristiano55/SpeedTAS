@@ -15,6 +15,11 @@ export const EVENT_SETS = {
   tm20: /SpeedTAS TM20/i,
 };
 
+/* Who hosts the official events on TAS Exchange (the page shows "SpeedTAS Season2 #45 by Kristiano · TMNF / TMUF").
+   An event by anyone else is skipped and reported, so a look-alike event can't feed the standings. Case and symbols
+   are ignored. Add a name here if someone else hosts an official event. */
+export const EVENT_HOSTS = ['Kristiano'];
+
 export const EVENT_SCAN_FROM = 40;
 
       // lowest event id worth checking

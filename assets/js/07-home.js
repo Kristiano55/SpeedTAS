@@ -2,9 +2,10 @@
     let HOME_ARCHIVE = null, HOME_ARCHIVE_FAILED = false;
     function renderHome() {
       if (isOffSeason() && !HOME_ARCHIVE && !HOME_ARCHIVE_FAILED) {
-        main.innerHTML = `<div class="loader"><div class="spinner"></div> Loading ${escapeHtml(SEASON_INFO[ARCHIVE_DEFAULT].label)} final standings…</div>`;
+        main.innerHTML = loaderHTML(`Loading ${escapeHtml(SEASON_INFO[ARCHIVE_DEFAULT].label)} final standings…`);
         const live = renderTicket(), done = () => {if (live()) renderHome();};
-        loadSeasonData(ARCHIVE_DEFAULT).then(d => {HOME_ARCHIVE = d;}).catch(err => {console.warn('Off-season archive unavailable; showing the empty current season.', err); HOME_ARCHIVE_FAILED = true;}).then(done);
+        // Season 1 too (first-timers need it), in parallel, so the page is drawn once instead of twice
+        Promise.all([loadSeasonData(ARCHIVE_DEFAULT).then(d => {HOME_ARCHIVE = d;}).catch(err => {console.warn('Off-season archive unavailable; showing the empty current season.', err); HOME_ARCHIVE_FAILED = true;}), loadSeason1().catch(() => {})]).then(done);
         return;
       }
       const archive = isOffSeason() ? HOME_ARCHIVE : null; // Season 2 data while Season 3 has no results

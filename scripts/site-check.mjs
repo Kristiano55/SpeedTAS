@@ -59,6 +59,8 @@ async function newPage(viewport, { blockCharts = false, slow = null, missing = n
   return page;
 }
 const h1 = (page) => page.evaluate(() => (document.querySelector('h1') || {}).textContent || '');
+/* Chart.js loads only once a chart box is near the screen: scroll to it first. */
+const toChart = async (page, sel, wait = 1500) => { await page.evaluate((q) => { const el = document.querySelector(q); if (el) el.scrollIntoView({ block: 'center' }); }, sel); await page.waitForTimeout(wait); };
 const go = async (page, hash, wait = 1500) => { await page.evaluate((h) => { location.hash = h; }, hash); await page.waitForTimeout(wait); };
 
 try {
@@ -68,6 +70,7 @@ try {
   await d.goto(BASE); await d.waitForTimeout(3000);
   check(/standings/i.test(await h1(d)), `home renders ("${await h1(d)}")`);
   check(await d.evaluate(() => document.querySelectorAll('#leaderboardTable tbody tr:not(.empty-row)').length > 0 || /Season 3/.test(document.querySelector('h1').textContent)), 'home table has rows');
+  await toChart(d, '#progressChart');
   check(await d.evaluate(() => !!(window.Chart && Chart.getChart(document.getElementById('progressChart')))), 'title-race chart drawn');
   // The card stays hidden on purpose until the newest map is on TMX (or times are in), often hours after an
   // edition. Only fail when maps.json already has that edition's map and the card still isn't showing.
@@ -92,6 +95,7 @@ try {
   if (profile) {
     await go(d, profile, 2500);
     check(await d.evaluate(() => document.querySelectorAll('.history-times tbody tr').length > 0), `profile ${profile} has placement history`);
+    await toChart(d, '#chartPlacement');
     check(await d.evaluate(() => [...document.querySelectorAll('canvas')].some((c) => window.Chart && Chart.getChart(c))), 'profile charts drawn');
     check(await d.evaluate(() => document.querySelectorAll('.outlook .note').length > 0), 'profile shows its standing');
     check(await d.evaluate(() => !!document.getElementById('copyLink')), 'profile has a Copy link button');
@@ -125,6 +129,7 @@ try {
     {
       await go(d, '#/player/s3/Sneak', 2500); // 10 results in the sample: one is dropped
       check(await d.evaluate(() => { const l = [...document.querySelectorAll('.strip .fc.dropped')]; return l.length > 0 && l.every((el) => getComputedStyle(el).opacity === '1' && getComputedStyle(el).textDecorationLine.includes('line-through') && /dropped/.test(el.textContent)); }), 'Season 3 sample: dropped results are readable, struck through and say "dropped" to screen readers');
+      await toChart(d, '#chartCumulative');
       check(await d.evaluate(() => { const c = window.Chart && Chart.getChart(document.getElementById('chartCumulative')); if (!c) return false; const data = c.data.datasets[0].data; return String(data[data.length - 1]) === document.querySelector('.key-stats .stat .value').firstChild.textContent.trim(); }), 'Season 3 sample: cumulative chart ends on the counted points (dropped results left out)');
       check(await d.evaluate(() => !!document.querySelector('.strip-foot')), 'Season 3 sample: profile explains struck-through results');
     }
@@ -197,6 +202,11 @@ try {
   console.log('Phone');
   const m = await newPage({ width: 390, height: 844 });
   await m.goto(BASE); await m.waitForTimeout(3000);
+  check(await m.evaluate(() => !window.Chart && !document.querySelector('script[src*="vendor/chart"]')), 'phone home: Chart.js waits until the chart is near the screen');
+  check(await m.evaluate(() => !document.querySelector('main .page-skel') && !main.querySelector('.loader')), 'phone home: header placeholder and loader are gone');
+  await toChart(m, '#progressChart');
+  check(await m.evaluate(() => !!(window.Chart && Chart.getChart(document.getElementById('progressChart')))), 'phone home: title-race chart drawn once scrolled to');
+  await m.evaluate(() => window.scrollTo(0, 0));
   check(await m.isVisible('#menuBtn'), 'menu button visible');
   check(await m.evaluate(() => { const el = document.querySelector('#leaderboardTable .player-sub'); return !!el && getComputedStyle(el).display !== 'none'; }), 'phone table shows races and gap under each name');
   await m.click('#menuBtn'); await m.waitForTimeout(300);
@@ -229,7 +239,7 @@ try {
   /* ---------- chart library missing ---------- */
   console.log('Without Chart.js');
   const n = await newPage({ width: 1440, height: 900 }, { blockCharts: true });
-  await n.goto(BASE); await n.waitForTimeout(3000);
+  await n.goto(BASE); await n.waitForTimeout(3000); await toChart(n, '#progressChart');
   check(await n.evaluate(() => document.querySelectorAll('.chart-box .chart-fallback').length > 0), 'empty chart explains itself');
   check(!n.errors.length, `no script errors without Chart.js${n.errors.length ? ': ' + n.errors.join(' | ') : ''}`);
 } catch (err) {

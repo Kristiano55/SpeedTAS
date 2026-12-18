@@ -148,11 +148,11 @@
       GAME = 'tmnf'; DATA.tm20 = null; // RAW below is always the TMNF data; TM2020 reloads on demand
       resetSourceCaches(); // events, times, maps, videos and inputs are fetched again too
       if (SEASON_2 && SEASON_2.savedCopy) {SEASON_2 = null; season2Promise = null; HOME_ARCHIVE = null; HOME_ARCHIVE_FAILED = false;} // try live Season 2 again
-      main.innerHTML = `<div class="loader"><div class="spinner"></div> Loading SpeedTAS data...</div>`;
+      main.innerHTML = loaderHTML('Loading SpeedTAS data...');
       const existingBanner = document.getElementById('statusBanner');
       if (existingBanner) existingBanner.remove();
       try {
-        loadSeason2().catch(() => {}); // starts right away: the off-season home page shows Season 2, and it's needed later anyway
+        loadSeason2().catch(() => {}); loadSeason1().catch(() => {}); // start right away: the off-season home page shows Season 2 (and Season 1 first-timers); both are needed later anyway
         RAW = withBestOf(await loadData(), CURRENT_TMNF_SEASON);
         dataSourceStatus = 'live';
         render();

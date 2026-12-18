@@ -121,6 +121,13 @@
 
     /* ============ STATE ============ */
     const main = document.getElementById('app'); // every page renders into this
+    /* Text-free stand-in for the home header (index.html, same size as header.page-head): home page loaders keep it
+       above the spinner so the real header lands in the space it held. Other routes show the loader alone. */
+    const HEAD_SKEL = (main.querySelector('.page-skel') || {}).outerHTML || '';
+    function loaderHTML(text) {
+      const home = !location.hash.replace(/^#/, '').split('?')[0].replace(/\//g, '');
+      return `${home ? HEAD_SKEL : ''}<div class="loader"><div class="spinner"></div> ${text}</div>`;
+    }
     let RAW = null;        // { editions: [...], players: [...] }
     let STATE = {players: {}, editions: []};
     let sortState = {key: 'points', dir: 'desc'};

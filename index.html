@@ -27,7 +27,7 @@
   <!-- Fonts are served from this site (assets/fonts), no Google Fonts round trip. The two most visible ones load first. -->
   <link rel="preload" href="assets/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/barlow-condensed-latin-800-italic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/site.css?v=b160bbf7db">
+  <link rel="stylesheet" href="assets/site.css?v=9b75591193">
 </head>
 
 <body>
@@ -68,11 +68,12 @@
   </header>
 
   <main id="app">
+    <header class="page-head page-skel" aria-hidden="true"><div class="kicker"></div><div class="skel-h1"></div><div class="skel-p"></div></header>
     <div class="loader">
       <div class="spinner"></div> Loading SpeedTAS data...
     </div>
     <noscript>
-      <style>.loader { display: none; } main noscript p { max-width: 62ch; } main noscript a { text-decoration: underline; }</style>
+      <style>.loader, .page-skel { display: none; } main noscript p { max-width: 62ch; } main noscript a { text-decoration: underline; }</style>
       <p>SpeedTAS is a weekly Trackmania competition: one hour to TAS a map, fastest run wins. This site needs JavaScript to show standings, results and records. Results are also posted on <a href="https://discord.gg/CCPP9FRHdx">Discord</a> and <a href="https://tmtas.exchange/">TAS Exchange</a>.</p>
     </noscript>
   </main>
@@ -87,18 +88,18 @@
       </nav>
     </div>
   </footer>
-  <script src="assets/js/01-config.js?v=a4402431cc" defer></script>
+  <script src="assets/js/01-config.js?v=a42084017d" defer></script>
   <script src="assets/js/02-names.js?v=bab2c39be1" defer></script>
   <script src="assets/js/03-sources.js?v=dc66c987c2" defer></script>
   <script src="assets/js/04-season-data.js?v=cd5872d0db" defer></script>
   <script src="assets/js/05-stats.js?v=80ab7def84" defer></script>
   <script src="assets/js/06-view-helpers.js?v=7f5b1e8cad" defer></script>
-  <script src="assets/js/07-home.js?v=20fc791664" defer></script>
-  <script src="assets/js/08-charts-pages.js?v=9c6c822838" defer></script>
+  <script src="assets/js/07-home.js?v=0c06bca1bb" defer></script>
+  <script src="assets/js/08-charts-pages.js?v=5e545b659d" defer></script>
   <script src="assets/js/09-records.js?v=b9b2cc9479" defer></script>
   <script src="assets/js/10-videos.js?v=48cf8a1aee" defer></script>
   <script src="assets/js/11-router.js?v=75e173c60e" defer></script>
-  <script src="assets/js/12-boot.js?v=93af163983" defer></script>
+  <script src="assets/js/12-boot.js?v=f6fbebc270" defer></script>
 
 </body>
 

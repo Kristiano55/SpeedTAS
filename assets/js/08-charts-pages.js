@@ -1,7 +1,8 @@
     /* ============ CHARTS ============ */
-    /* Chart.js (assets/vendor, served from this site, ~200 KB) is only fetched when the first chart is drawn, so
-       pages without charts never load it. Charts drawn before it arrives wait for it; if it can't be loaded,
-       every empty chart says so instead of staying a blank box (and the next chart tries again). */
+    /* Chart.js (assets/vendor, served from this site, ~200 KB) is only fetched once a chart box is near the screen, so
+       pages without charts never load it and charts below the fold don't slow the first paint. Charts drawn before
+       it arrives wait for it; if it can't be loaded, every empty chart says so instead of staying a blank box (and
+       the next chart tries again). */
     const CHART_SRC = 'assets/vendor/chart-4.4.0.umd.js'; // versioned file name: never changes, no ?v stamp needed
     let chartLib = null;
     function loadChartLib() {
@@ -15,9 +16,13 @@
       }).catch(err => {chartLib = null; throw err;});
       return chartLib;
     }
-    function whenChart(fn) {
+    /* With a chart box: waits until it is within 200px of the screen, so a chart below the fold never delays the page. */
+    function whenChart(fn, box) {
       if (window.Chart) return fn();
-      loadChartLib().then(fn, showChartsUnavailable);
+      const load = () => loadChartLib().then(fn, showChartsUnavailable);
+      if (!box || !window.IntersectionObserver) return load();
+      const io = new IntersectionObserver(entries => {if (entries.some(e => e.isIntersecting)) {io.disconnect(); load();}}, {rootMargin: '200px'});
+      io.observe(box);
     }
     function showChartsUnavailable() {
       document.querySelectorAll('.chart-box').forEach(box => {
@@ -51,7 +56,7 @@
       const top6 = ranked.slice(0, 6);
       const ctx = document.getElementById('progressChart');
       if (!ctx) return;
-      if (!window.Chart) {whenChart(() => {if (document.body.contains(ctx)) renderProgressChart(players, editionOrder, ranked);}); return;}
+      if (!window.Chart) {whenChart(() => {if (document.body.contains(ctx)) renderProgressChart(players, editionOrder, ranked);}, ctx.parentNode); return;}
       if (progressChartInstance) progressChartInstance.destroy();
       const colors = seriesColors();
       const opts = chartOptions();
@@ -200,7 +205,7 @@
       profileCharts.forEach(c => c.destroy()); profileCharts = [];
       if (!window.Chart) { // Chart.js is still loading (deferred): draw the profile again once it's there
         const canvas = document.getElementById('chartPlacement');
-        whenChart(() => {if (canvas && document.body.contains(canvas)) renderPlayerProfileEnhanced(decoded, seasonKey, seasonData);});
+        whenChart(() => {if (canvas && document.body.contains(canvas)) renderPlayerProfileEnhanced(decoded, seasonKey, seasonData);}, canvas && canvas.parentNode);
         return;
       }
       /* Cumulative points as the standings counted them: in a best-of season only the best N results so far count,

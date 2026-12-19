@@ -234,7 +234,7 @@
         const thumb = map ? mapThumb(map) : '', href = `#/edition/${sk}${enc(ed)}`;
         const fig = (label, value) => value ? `<div><span class="panel-label">${label}</span><b>${value}</b></div>` : '';
         el.innerHTML = `
-          ${thumb ? `<a class="latest-map-img" href="${href}" tabindex="-1" aria-hidden="true"><img src="${E(thumb)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></a>` : ''}
+          ${thumb ? `<a class="latest-map-img" href="${href}" tabindex="-1" aria-hidden="true"><img src="${E(thumb)}" alt="" loading="lazy" data-onerror="parent"></a>` : ''}
           <div class="latest-map-info"><span class="panel-label">Map</span><b>${E(map ? map.name : 'Edition ' + ed)}</b>${map && map.authors && map.authors.length ? `<small>by ${E(map.authors.join(', '))}</small>` : ''}</div>
           <div class="latest-map-figs">
             ${fig('Winning time', secs.length ? fmtMs(Math.round(secs[0] * 1000)) : '')}

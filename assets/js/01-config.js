@@ -1,3 +1,17 @@
+    /* ============ OLD ADDRESS ============
+       The site moved from GitHub Pages (kristiano55.github.io/SpeedTAS/) to Cloudflare Pages. A visitor on the old
+       address goes straight to the same page there (the #/ part is kept); the line on top is the fallback link.
+       Only that exact copy moves: localhost, the test copy (SpeedTAS-Testing) and pages.dev are left alone. */
+    if (location.hostname === 'kristiano55.github.io' && /^\/SpeedTAS(\/|$)/i.test(location.pathname)) {
+      const movedTo = 'https://speedtas-tm.pages.dev/' + location.hash;
+      location.replace(movedTo);
+      const note = document.createElement('p'), link = document.createElement('a');
+      note.className = 'moved-note';
+      link.href = movedTo; link.textContent = 'speedtas-tm.pages.dev';
+      note.append('SpeedTAS has moved to ', link);
+      document.body.prepend(note);
+    }
+
     /* ============ CONFIG ============ */
     const SHEET_ID = "1g7M1IWvDlqmUkUWB6oSX-HKf7tCpAmaQK_nvNGBEppw"; // Season 2 (archive)
     const SEASON_3_SHEET_ID = "1Ylmj87seG1TF7ZRlnx8puwTFt39tAKdPF0JEpfhcTOc"; // Season 3 (current)

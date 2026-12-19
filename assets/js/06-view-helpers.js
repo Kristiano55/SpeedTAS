@@ -162,7 +162,7 @@
       const s = size || 32;
       const photo = getAvatarOverride(name);
       if (photo) {
-        return `<img src="${escapeHtml(photo)}" alt="" loading="lazy" onerror="handleAvatarError(this,'${encodeURIComponent(name).replace(/'/g, '%27')}')" style="width:${s}px;height:${s}px;border-radius:50%;object-fit:cover;flex-shrink:0;background:${colorForName(name)};display:inline-block;vertical-align:middle;">`;
+        return `<img src="${escapeHtml(photo)}" alt="" loading="lazy" data-onerror="avatar" data-player="${encodeURIComponent(name)}" style="width:${s}px;height:${s}px;border-radius:50%;object-fit:cover;flex-shrink:0;background:${colorForName(name)};display:inline-block;vertical-align:middle;">`;
       }
       const c = colorForName(name);
       return `<div class="avatar" style="background:${c};${size ? `width:${size}px;height:${size}px;font-size:${size * 0.35}px;` : ''}" data-name="${escapeHtml(name)}" aria-hidden="true">${escapeHtml(initials(name))}</div>`;
@@ -192,6 +192,18 @@
       div.textContent = initials(name);
       img.replaceWith(div);
     }
+    /* A picture that fails to load: data-onerror says what happens (no inline onerror="", which the Content-Security-Policy
+       in _headers blocks). remove = drop the picture, parent = drop its link too, fallback = put data-fallback in its
+       place, avatar = the player's initials. Error events don't bubble, so this listens in the capture phase. */
+    document.addEventListener('error', (e) => {
+      const img = e.target;
+      if (!(img instanceof HTMLImageElement) || !img.dataset.onerror) return;
+      const how = img.dataset.onerror;
+      if (how === 'remove') img.remove();
+      else if (how === 'parent') {if (img.parentNode) img.parentNode.remove();}
+      else if (how === 'fallback') img.outerHTML = img.dataset.fallback;
+      else if (how === 'avatar') handleAvatarError(img, img.dataset.player);
+    }, true);
     /* Same as avatarHTML but wraps it with a small always-visible edit button
        that opens the file picker — this is the "easy to change" entry point. */
     function avatarEditableHTML(name, size, btnSize) {

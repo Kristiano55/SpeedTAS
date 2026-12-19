@@ -10,6 +10,9 @@ from the repo the Action runs in.
 | Path | What it is |
 |---|---|
 | `index.html` | The page shell: header, link-preview tags, and the list of styles/scripts |
+| `404.html` | "Page not found" for any address with no file (Cloudflare Pages); no scripts |
+| `_headers` | Cloudflare Pages headers: Content-Security-Policy, security headers, cache times (stamped assets a year, data a minute) |
+| `robots.txt` | Allows everything and names the sitemap (written by `scripts/share-pages.mjs` with `sitemap.xml`) |
 | `assets/site.css` | All styles, starting with the self-hosted fonts |
 | `assets/fonts/` | Barlow, Barlow Condensed, JetBrains Mono (OFL, latin + latin-ext); never renamed, so not version-stamped |
 | `assets/vendor/` | Chart.js 4.4.0 (MIT), served from this site so the charts don't depend on a CDN; loaded when the first chart is drawn |
@@ -32,8 +35,8 @@ from the repo the Action runs in.
 | `scripts/project-map.mjs` | Writes `docs/project-map.md` (every part, file and function) from the code and `scripts/project-map.json` |
 | `data/fixtures/s3-sample.json` | Season 3 sample data for `npm run sim` (never loaded by the site) |
 | `scripts/og-image.mjs` | Draws `data/og/standings.png` (top 10) for Discord/X link previews |
-| `scripts/stamp-assets.mjs` | Adds `?v=<hash>` to every asset link in `index.html` |
-| `scripts/site-check.mjs` | Opens every page on desktop and phone and fails on errors (run on every push by `site-check.yml`) |
+| `scripts/stamp-assets.mjs` | Adds `?v=<hash>` to every asset link in `index.html` and `404.html` |
+| `scripts/site-check.mjs` | Opens every page on desktop and phone with the `_headers` headers and fails on errors or CSP violations (run on every push by `site-check.yml`) |
 
 ## Editing
 

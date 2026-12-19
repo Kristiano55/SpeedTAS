@@ -260,6 +260,8 @@
     ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 8px; }
     .skip-link { position: absolute; left: 12px; top: -60px; z-index: 300; padding: 10px 16px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--card); color: var(--text); font-weight: 600; }
     .skip-link:focus { top: 12px; }
+    .moved-note { margin: 0; padding: 10px var(--gutter); background: var(--accent); color: var(--on-accent); font-weight: 600; text-align: center; }
+    .moved-note a { color: inherit; text-decoration: underline; }
     main:focus, main h1[tabindex="-1"]:focus { outline: none; } /* focused by the router after a page change, not by the visitor */
     .sr-only { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
     .num, .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }

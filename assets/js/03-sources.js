@@ -319,7 +319,7 @@
         const E = escapeHtml, thumb = mapThumb(map), link = mapLink(map);
         const row = (k, v) => v ? `<div class="map-stat"><span>${k}</span><b>${v}</b></div>` : '';
         card.innerHTML = `
-          ${thumb ? `<a class="map-thumb" href="${E(link)}" target="_blank" rel="noopener" aria-label="${E(map.name)} on ${map.tmx ? 'TMX' : 'TAS Exchange'} (opens in a new tab)"><img src="${E(thumb)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></a>` : ''}
+          ${thumb ? `<a class="map-thumb" href="${E(link)}" target="_blank" rel="noopener" aria-label="${E(map.name)} on ${map.tmx ? 'TMX' : 'TAS Exchange'} (opens in a new tab)"><img src="${E(thumb)}" alt="" loading="lazy" data-onerror="parent"></a>` : ''}
           <div class="map-info">
             <div class="panel-label">Map</div>
             <h2 class="map-name">${link ? `<a href="${E(link)}" target="_blank" rel="noopener">${E(map.name)} ↗</a>` : E(map.name)}</h2>
@@ -374,7 +374,7 @@
     <div class="maps-grid">${eds.map(ed => {
       const map = maps[ed.edition], w = wins[ed.edition] || {}, thumb = map ? mapThumb(map) : '';
       return `<a class="map-tile" href="${base}/edition/${seasonKey}/${enc(ed.edition)}">
-        <div class="map-tile-img">${thumb ? `<img src="${E(thumb)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="map-tile-num">#${E(ed.edition)}</span></div>
+        <div class="map-tile-img">${thumb ? `<img src="${E(thumb)}" alt="" loading="lazy" data-onerror="remove">` : ''}<span class="map-tile-num">#${E(ed.edition)}</span></div>
         <div class="map-tile-body"><b>${E(map ? map.name : 'Edition ' + ed.edition)}</b>
           ${w.winner ? `<small class="tile-winner">${HONOR_SVG.champion}<span class="sr-only">Winner: </span>${E(w.winner)}${w.secs != null ? ' · ' + fmtMs(Math.round(w.secs * 1000)) : ''}</small>` : ''}
           ${map && map.authorTime ? `<small>Author time ${fmtMs(map.authorTime)}</small>` : ''}

@@ -74,7 +74,7 @@ jobs:
       - name: Anything to publish?
         id: diff
         run: |
-          git add -A data index.html
+          git add -A data index.html 404.html
           # updated.json changes on every run; only publish when results actually changed
           if git diff --cached --quiet -- data index.html ':!data/updated.json'; then
             echo "changed=false" >> "$GITHUB_OUTPUT"; echo "No result changes."
@@ -99,8 +99,8 @@ jobs:
         if: steps.needshare.outputs.need == 'true'
         run: |
           node scripts/share-pages.mjs ${{ inputs.rebuild_share && '--all' || '' }}
-          git add -A share sitemap.xml data/share
-          if git diff --cached --quiet -- share sitemap.xml data/share; then echo "changed=false" >> "$GITHUB_OUTPUT"
+          git add -A share sitemap.xml robots.txt data/share
+          if git diff --cached --quiet -- share sitemap.xml robots.txt data/share; then echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
             grep -q . commit-message.txt 2>/dev/null || echo "data: link previews" > commit-message.txt

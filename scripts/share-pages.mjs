@@ -43,14 +43,16 @@ const page = await ctx.newPage();
 page.on('pageerror', (e) => console.warn('page error:', e.message));
 // A Discord picture that fails to load becomes initials at the same size (the site's fallback doesn't keep the size).
 await page.addInitScript(() => {
-  window.__shareAvatarFallback = (img, encoded) => {
-    const name = decodeURIComponent(encoded), size = parseInt(img.style.width, 10) || 32;
+  document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement) || img.dataset.onerror !== 'share-avatar') return;
+    const name = decodeURIComponent(img.dataset.player), size = parseInt(img.style.width, 10) || 32;
     const div = document.createElement('div');
     div.className = 'avatar';
     div.style.cssText = `background:${colorForName(name)};width:${size}px;height:${size}px;font-size:${size * 0.35}px;flex-shrink:0`;
     div.textContent = initials(name);
     img.replaceWith(div);
-  };
+  }, true);
 });
 
 const slugify = (name) => String(name).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'player';
@@ -96,7 +98,7 @@ async function shoot(html, file) {
       stage.style.cssText = 'position:fixed;left:0;top:0;width:1200px;height:630px;z-index:2147483647;overflow:hidden';
       document.body.appendChild(stage);
     }
-    stage.innerHTML = html.replace(/onerror="handleAvatarError\(/g, 'onerror="__shareAvatarFallback(');
+    stage.innerHTML = html.replace(/data-onerror="avatar"/g, 'data-onerror="share-avatar"');
     const imgs = [...stage.querySelectorAll('img')], wanted = imgs.filter((i) => /discordapp|tmnf\.exchange|ytimg/.test(i.src)).length;
     await Promise.race([Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => { i.addEventListener('load', r); i.addEventListener('error', r); })))), new Promise((r) => setTimeout(r, 8000))]);
     await document.fonts.ready;
@@ -307,4 +309,6 @@ await writeFile('data/share/index.json', JSON.stringify(index) + '\n');
 // Only the site itself: the share pages redirect straight away, so search engines can't index them anyway.
 const urls = [{ loc: SITE, lastmod: null }];
 await writeFile('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
+// robots.txt sits next to it so the sitemap address is written in one place (SITE, scripts/lib/config.mjs).
+await writeFile('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`);
 console.log(`share pages: ${written.size} (${drawn} pictures drawn, ${kept} unchanged, ${incomplete} drawn without some avatars/map pictures, ${removed} removed)`);

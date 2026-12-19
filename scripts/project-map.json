@@ -15,6 +15,9 @@
    "what": "Everything the visitor's browser runs. One HTML page, one stylesheet and twelve plain JavaScript files loaded in order. They share one global scope, so a later file can use anything from an earlier one.",
    "where": [
     "index.html",
+    "404.html",
+    "_headers",
+    "robots.txt",
     "assets/site.css",
     "assets/fonts/",
     "assets/vendor/chart-4.4.0.umd.js"
@@ -498,7 +501,7 @@
    "uses": [
     "site"
    ],
-   "tip": "After changing code: npm run check, then commit index.html and docs/project-map.md with the change."
+   "tip": "After changing code: npm run check, then commit index.html, 404.html and docs/project-map.md with the change. site-check serves the site with the headers from _headers and fails on any Content-Security-Policy violation: a new outside service needs a line there."
   },
   {
    "id": "actions",

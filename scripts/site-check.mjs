@@ -2,8 +2,10 @@
 //   npm install --no-save playwright && npx playwright install chromium && node scripts/site-check.mjs
 // Serves the repo locally, blocks every outside service (Worker, Discord, TAS Exchange, TMX, YouTube, Google) so a
 // check never adds load to them, and opens every page on desktop and phone. Exits 1 on any failure.
+// The local server answers like Cloudflare Pages: the headers from _headers (so the Content-Security-Policy is live
+// and any violation fails the check), 404.html for an address with no file, /name for name.html.
 import http from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
 import { createRequire } from 'node:module';
@@ -18,21 +20,38 @@ let AXE = null;
 try { AXE = await readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8'); } catch { console.log('(axe-core not installed: accessibility audit skipped)'); }
 async function audit(page, label) {
   if (!AXE) return;
-  await page.addScriptTag({ content: AXE });
+  await page.evaluate(AXE); // not a <script> tag: the Content-Security-Policy (rightly) blocks inline scripts
   const found = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id} (${v.nodes.length}): ${v.nodes[0].target.join(' ')}`));
   check(!found.length, `${label}: no serious accessibility problems${found.length ? ' — ' + found.join(' | ') : ''}`);
 }
 
 const ROOT = process.cwd();
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
-const server = http.createServer(async (req, res) => {
-  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
-  try {
-    const body = await readFile(join(ROOT, path === '/' ? 'index.html' : path));
-    res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' }); res.end(body);
-  } catch { res.writeHead(404); res.end('not found'); }
-});
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.txt': 'text/plain', '.xml': 'application/xml', '.woff2': 'font/woff2', '.webp': 'image/webp' };
+/* _headers, read the way Cloudflare Pages reads it: rules in file order, one * splat per path, "! Name" removes what an
+   earlier rule set, the same header from two rules is joined with a comma (which the checks below treat as a mistake). */
+const HEADER_RULES = [];
+for (const line of (await readFile(join(ROOT, '_headers'), 'utf8')).split('\n')) {
+  if (!line.trim() || line.trim().startsWith('#')) continue;
+  if (!/^\s/.test(line)) { HEADER_RULES.push({ re: new RegExp('^' + line.trim().replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace('*', '.*') + '$'), set: [] }); continue; }
+  const l = line.trim(), i = l.indexOf(':');
+  HEADER_RULES[HEADER_RULES.length - 1].set.push(l.startsWith('! ') ? [l.slice(2).toLowerCase(), null] : [l.slice(0, i).trim().toLowerCase(), l.slice(i + 1).trim()]);
+}
+function headersFor(path) {
+  const h = {};
+  for (const rule of HEADER_RULES) if (rule.re.test(path)) for (const [k, v] of rule.set) { if (v === null) delete h[k]; else h[k] = h[k] ? `${h[k]}, ${v}` : v; }
+  return h;
+}
+const isFile = (f) => stat(f).then((s) => s.isFile(), () => false);
+const server = http.createServer(async (req, res) => { try {
+  const url = new URL(req.url, 'http://x').pathname;
+  const path = normalize(decodeURIComponent(url)).replace(/^(\.\.[/\\])+/, '');
+  let file = join(ROOT, path), status = 200;
+  if (!(await isFile(file))) file = (await isFile(join(file, 'index.html'))) ? join(file, 'index.html') : (await isFile(file + '.html')) ? file + '.html' : null;
+  if (!file || /(^|\/)(_headers|node_modules\/.*)$/.test(path)) { file = join(ROOT, '404.html'); status = 404; }
+  const body = await readFile(file);
+  res.writeHead(status, { ...headersFor(url), 'content-type': TYPES[extname(file)] || 'application/octet-stream' }); res.end(body);
+} catch { res.writeHead(400); res.end('bad request'); } });
 await new Promise((r) => server.listen(0, r));
 const BASE = `http://localhost:${server.address().port}/index.html`;
 
@@ -56,6 +75,9 @@ async function newPage(viewport, { blockCharts = false, slow = null, missing = n
   const page = await ctx.newPage();
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(String(e.message || e).slice(0, 200)));
+  /* Content-Security-Policy violations count as script errors (Chrome also logs "Refused to ..."). */
+  await page.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => console.error(`CSP violation: ${e.effectiveDirective} blocked ${e.blockedURI || 'inline'}`)));
+  page.on('console', (m) => { if (/CSP violation|Content Security Policy/.test(m.text())) page.errors.push(m.text().slice(0, 200)); });
   return page;
 }
 const h1 = (page) => page.evaluate(() => (document.querySelector('h1') || {}).textContent || '');
@@ -210,6 +232,11 @@ try {
   await go(d, '#/', 1500);
   await go(d, '#/videos', 2500);
   check(await d.evaluate(() => document.querySelectorAll('.video-card').length > 0), 'videos list from the saved file when YouTube is down');
+  await d.click('.video-card'); await d.waitForTimeout(500); // the YouTube player (frame-src in the Content-Security-Policy)
+  check(await d.evaluate(() => !!document.querySelector('.video-card iframe, dialog iframe, iframe[src*="youtube"]')), 'a video opens its YouTube player');
+  /* Live Google Sheet read as JSONP (<script> from docs.google.com, script-src): answered here with an empty sheet. */
+  await d.context().route(/docs\.google\.com\/.*gviz/, (route) => route.fulfill({ contentType: 'text/javascript', body: `${new URL(route.request().url()).searchParams.get('tqx').split(':')[1]}({"status":"ok","table":{"cols":[],"rows":[]}})` }));
+  check(await d.evaluate(() => fetchViaJSONP('Editions', 5000).then((r) => r && r.status === 'ok', () => false)), 'live Google Sheet (JSONP) loads under the Content-Security-Policy');
   check(!d.errors.length, `no script errors on desktop${d.errors.length ? ': ' + d.errors.join(' | ') : ''}`);
 
   /* ---------- phone ---------- */
@@ -239,6 +266,52 @@ try {
   }
   await m.setViewportSize({ width: 390, height: 844 });
   check(!m.errors.length, `no script errors on phone${m.errors.length ? ': ' + m.errors.join(' | ') : ''}`);
+
+  /* ---------- Cloudflare Pages files: _headers, 404.html, robots.txt, share pages, old address ---------- */
+  console.log('Headers, 404 page, share page, old address');
+  const ORIGIN = BASE.replace(/\/index\.html$/, '');
+  const head = (path) => fetch(ORIGIN + path).then((r) => ({ status: r.status, h: Object.fromEntries(r.headers), text: r.text() }));
+  const cc = async (path) => (await head(path)).h['cache-control'] || '(none)';
+  for (const [path, want] of [['/assets/site.css', 'public, max-age=31536000, immutable'], ['/assets/js/01-config.js', 'public, max-age=31536000, immutable'],
+    ['/assets/fonts/barlow-latin-400-normal.woff2', 'public, max-age=604800'], ['/assets/vendor/chart-4.4.0.umd.js', 'public, max-age=604800'],
+    ['/data/s2.json', 'public, max-age=60, must-revalidate'], ['/data/og/standings.png', 'public, max-age=31536000, immutable'], ['/index.html', '(none)']]) {
+    const got = await cc(path); check(got === want, `${path} cache: ${got}`);
+  }
+  const unstamped = [];
+  for (const pageFile of ['index.html', '404.html']) for (const m of (await readFile(pageFile, 'utf8')).matchAll(/(?:href|src)="\/?(assets\/(?!fonts\/)[^"]+)"/g)) if (!/\?v=\w+$/.test(m[1])) unstamped.push(m[1]);
+  check(!unstamped.length, `every stylesheet and script link (cached for a year) carries a ?v= stamp${unstamped.length ? ': ' + unstamped.join(', ') : ''}`);
+  const root = await head('/');
+  check(['content-security-policy', 'strict-transport-security', 'permissions-policy', 'x-content-type-options', 'referrer-policy'].every((k) => root.h[k]) && root.h['content-security-policy'].split('default-src').length === 2, 'site pages send the security headers, each once');
+  const shareCsp = (await head('/share/s/s1/')).h['content-security-policy'] || '';
+  check(/^default-src 'none'/.test(shareCsp) && !/default-src 'self'/.test(shareCsp), 'share pages get their own Content-Security-Policy');
+  const robots = await head('/robots.txt');
+  check(robots.status === 200 && /^Sitemap: https:\/\/\S+\/sitemap\.xml$/m.test(await robots.text), 'robots.txt points to the sitemap');
+  const missingPage = await head('/no/such/page');
+  check(missingPage.status === 404 && /Page <em>not found<\/em>/.test(await missingPage.text), 'an address with no file answers 404 with 404.html');
+  check((await head('/share/s/s1/')).status === 200 && (await head('/results_generator')).status === 200 && (await head('/sitemap.xml')).status === 200, 'share pages, /results_generator and sitemap.xml still resolve');
+  const x = await newPage({ width: 1440, height: 900 });
+  await x.goto(ORIGIN + '/no/such/page'); await x.waitForTimeout(500);
+  check(/not found/i.test(await h1(x)) && await x.evaluate(() => getComputedStyle(document.body).backgroundColor === 'rgb(10, 11, 13)'), '404 page in the site\'s look');
+  check(await x.evaluate(() => ['/#/', '/#/players', '/#/history'].every((h) => document.querySelector(`main a[href="${h}"]`))), '404 page links to Standings, Players and History');
+  await audit(x, '404 page');
+  await x.context().route(/^https:\/\/speedtas-tm\.pages\.dev\//, (route) => route.fulfill({ contentType: 'text/html', body: '<h1>site</h1>' }));
+  await x.goto(ORIGIN + '/share/s/s1/').catch(() => {}); await x.waitForTimeout(800);
+  check(x.url() === 'https://speedtas-tm.pages.dev/#/standings/s1', `share page opens the season on the site (${x.url()})`);
+  await x.goto(ORIGIN + '/results_generator'); await x.waitForTimeout(800);
+  check(await x.evaluate(() => !!document.getElementById('cfgWorkerBase')), 'results generator works under its Content-Security-Policy');
+  check(!x.errors.length, `no script errors or CSP violations on the 404 page, share page and results generator${x.errors.length ? ': ' + x.errors.join(' | ') : ''}`);
+  /* The old GitHub Pages address forwards to the same page on pages.dev, #/ part included; the test copy doesn't move. */
+  const g = await newPage({ width: 1440, height: 900 });
+  let arrived = true;
+  await g.context().route(/^https:\/\/kristiano55\.github\.io\/SpeedTAS(-Testing)?\//, async (route) => route.fulfill({ response: await route.fetch({ url: ORIGIN + new URL(route.request().url()).pathname.replace(/^\/SpeedTAS(-Testing)?/, '') }) }));
+  await g.context().route(/^https:\/\/speedtas-tm\.pages\.dev\//, (route) => (arrived === false ? route.fulfill({ status: 204 }) : route.fulfill({ contentType: 'text/html', body: '<h1>new address</h1>' })));
+  await g.goto('https://kristiano55.github.io/SpeedTAS/#/player/s2/Rio'); await g.waitForTimeout(1500);
+  check(g.url() === 'https://speedtas-tm.pages.dev/#/player/s2/Rio', `old address forwards with its #/ part (${g.url()})`);
+  arrived = false; // 204: the forward goes nowhere, the visitor sees where the site went
+  await g.goto('https://kristiano55.github.io/SpeedTAS/#/players', { waitUntil: 'commit' }); await g.waitForTimeout(1500);
+  check(await g.evaluate(() => { const a = document.querySelector('.moved-note a'); return !!a && a.href === 'https://speedtas-tm.pages.dev/#/players' && /moved to/.test(a.parentNode.textContent); }), 'old address shows a "SpeedTAS has moved" link when forwarding fails');
+  await g.goto('https://kristiano55.github.io/SpeedTAS-Testing/#/players'); await g.waitForTimeout(2500);
+  check(g.url().startsWith('https://kristiano55.github.io/SpeedTAS-Testing/') && /player/i.test(await h1(g)) && !(await g.$('.moved-note')), 'the SpeedTAS-Testing copy stays where it is');
 
   /* ---------- slow and missing data files ---------- */
   console.log('Slow Season 1, no events.json');

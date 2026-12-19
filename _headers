@@ -1,0 +1,50 @@
+# Cloudflare Pages response headers (https://developers.cloudflare.com/pages/configuration/headers/).
+# Rules apply in file order and every matching rule adds its headers, so a narrower rule below first detaches
+# ("! Name") what a broader one set. GitHub Pages ignores this file. scripts/site-check.mjs serves the site with
+# these same headers and fails on any Content-Security-Policy violation, so check a new outside service there first.
+#
+# Content-Security-Policy, what each part is for:
+#   script-src   docs.google.com: live Google Sheets results are read as JSONP (<script>, 04-season-data.js)
+#   style-src    'unsafe-inline': pages are drawn with style="" attributes
+#   img-src      https: Discord avatars, YouTube thumbnails, TMX map pictures, and any picture URL a visitor pastes
+#   connect-src  *.workers.dev: the speedtas-api Worker (and a visitor's own avatar-lookup Worker);
+#                docs.google.com + *.googleusercontent.com: published sheet CSVs (Google redirects them); rss2json: videos
+#   frame-src    YouTube players on the videos and maps pages
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://docs.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://*.workers.dev https://docs.google.com https://*.googleusercontent.com https://api.rss2json.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), magnetometer=(), browsing-topics=()
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# Share pages: tiny redirect pages with their own inline script and style, nothing else.
+/share/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+# Organiser tool (Pages serves it at /results_generator): one self-contained page with inline script and style and Google Fonts.
+/results_generator*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.workers.dev https://docs.google.com https://*.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+
+# Stylesheet and scripts: every link carries a ?v= content stamp (scripts/stamp-assets.mjs), so a changed file gets a new URL.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Fonts (linked from site.css) and Chart.js (loaded by 08-charts-pages.js) have no ?v stamp: one week.
+/assets/fonts/*
+  ! Cache-Control
+  Cache-Control: public, max-age=604800
+
+/assets/vendor/*
+  ! Cache-Control
+  Cache-Control: public, max-age=604800
+
+# Results, events, inputs, pictures: the data robot rewrites these in place.
+/data/*
+  Cache-Control: public, max-age=60, must-revalidate
+
+# Link-preview image: only ever linked with a ?v= stamp (scripts/og-image.mjs).
+/data/og/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable

@@ -374,7 +374,7 @@
       const ring = `box-shadow:0 0 0 3px var(--card),0 0 0 5px ${color};`;
       const initialsHTML = `<div class="h2h-avatar-big" style="background:${colorForName(name)};${ring}" aria-hidden="true">${escapeHtml(initials(name))}</div>`;
       /* A picture that no longer loads becomes the initials circle, as everywhere else. */
-      if (photo) return `<img src="${escapeHtml(photo)}" alt="" class="h2h-avatar-big" style="object-fit:cover;${ring}" data-fallback="${escapeHtml(initialsHTML)}" onerror="this.outerHTML=this.dataset.fallback">`;
+      if (photo) return `<img src="${escapeHtml(photo)}" alt="" class="h2h-avatar-big" style="object-fit:cover;${ring}" data-fallback="${escapeHtml(initialsHTML)}" data-onerror="fallback">`;
       return initialsHTML;
     }
 

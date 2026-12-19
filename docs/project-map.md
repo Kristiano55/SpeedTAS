@@ -382,7 +382,7 @@ Two static pages from Kristiano's own text: #/join (weekly schedule in UK and lo
 
 Good to know: Rules Kristiano hasn't decided yet (tools, noseboost, late or invalid submissions) are listed in a comment in renderRules: don't add them until he does.
 
-- `assets/js/10-videos.js` lines 193–312:
+- `assets/js/10-videos.js` lines 193–323:
   - `editionMomentOn` 201
   - `editionSlots` 208
   - `slotListHTML` 213

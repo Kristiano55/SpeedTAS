@@ -261,9 +261,6 @@
       const places = Object.keys(TM20_POINTS).map(Number).sort((a, b) => a - b);
       const pts = (table, p) => table[p] ? table[p] : '<span class="info-none" aria-label="No points">–</span>';
       main.innerHTML = `
-    <!-- Still to come from Kristiano before it goes on this page: allowed tools and TAS rules per game (TMInterface
-         version, bruteforce, plugins), whether noseboost and other special techniques are allowed, and what happens
-         to late or invalid submissions. -->
     <header class="page-head">
       <div class="kicker">${gameName} · Format</div>
       <h1>The <em>rules</em></h1>
@@ -278,6 +275,20 @@
           <li>TMNF and TM2020 have separate results and separate points.</li>
         </ul>
         ${slotListHTML()}
+      </section>
+      <section class="panel" aria-labelledby="rulesTas">
+        <h2 class="section-title" id="rulesTas">What's allowed</h2>
+        <ul class="info-list">
+          <li>Any TAS tool is allowed.</li>
+          <li><b>Not allowed:</b> noseboost and simbugs.</li>
+        </ul>
+      </section>
+      <section class="panel" aria-labelledby="rulesLate">
+        <h2 class="section-title" id="rulesLate">Submitting on time</h2>
+        <ul class="info-list">
+          <li>After the hour there are <b>3 minutes of tolerance</b> to get your replay in.</li>
+          <li>Once the deadline on the TAS Exchange event closes, nobody can submit.</li>
+        </ul>
       </section>
       <section class="panel flush" aria-labelledby="rulesPoints">
         <h2 class="section-title info-pad" id="rulesPoints">Points</h2>

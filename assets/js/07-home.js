@@ -96,6 +96,7 @@
       <p>One hour to TAS a map, fastest run wins. Until ${E(info.label)} starts, here's how ${E(SEASON_INFO[aKey].label)} finished after ${plural(totalEditions, 'edition')}.</p>` : `<div class="kicker">${gameName} · ${info && info.editions ? `${totalEditions} of ${info.editions} editions run` : plural(totalEditions, 'edition') + ' run'}</div>
       <h1>${E(S2L())} <em>${seasonDone ? 'final standings' : 'standings'}</em></h1>
       <p>${seasonDone ? `One hour to TAS a map, fastest run wins. ${E(info.label)} is complete: here's how all ${info.editions} editions finished.${bestOfNote ? ' ' + E(bestOfNote) : ''}` : `One hour to TAS a map, fastest run wins. Live championship standings, the latest result and every battle worth watching.${bestOfNote ? ' ' + E(bestOfNote) : ''}`}</p>`}
+      <p>New here? <a href="#/join">How to join</a></p>
     </header>
     ${outcome ? honorsHTML(homeKey, outcome) : ''}
 

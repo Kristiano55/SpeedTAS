@@ -23,7 +23,7 @@ from the repo the Action runs in.
 | &nbsp;&nbsp;`07-home.js` | Standings page, countdown, who-can-still-win, live Saturday banner |
 | &nbsp;&nbsp;`08-charts-pages.js` | Charts, players, profiles, history, edition pages, Head2Head |
 | &nbsp;&nbsp;`09-records.js` | Records and rivalries |
-| &nbsp;&nbsp;`10-videos.js` | Videos page (Worker → YouTube feed → saved `data/videos.json`) |
+| &nbsp;&nbsp;`10-videos.js` | Videos page (Worker → YouTube feed → saved `data/videos.json`), How to join and Rules pages |
 | &nbsp;&nbsp;`11-router.js` | Reading the address, the phone menu, picking the page to draw (render counter, "Page not found") |
 | &nbsp;&nbsp;`12-boot.js` | Search, refresh, status banner, manual import, start-up, tab titles, focus after a page change, skip link |
 | `data/` | Results, events, maps, videos, avatars, map thumbnails and the preview image, written by the data Action |

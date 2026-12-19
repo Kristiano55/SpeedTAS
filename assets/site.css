@@ -291,6 +291,7 @@
     #nav a:hover { color: var(--text); }
     #nav a.active { color: var(--text); }
     #nav a.active::after { transform: scaleX(1); }
+    #nav a.nav-extra { display: none; } /* How to join and Rules: in the phone menu and the footer, so the header stays on one row */
     .search-wrap { position: relative; flex: 1 1 190px; max-width: 250px; min-width: 0; }
     .search-wrap svg { position: absolute; left: 11px; top: 50%; width: 15px; height: 15px; transform: translateY(-50%); color: var(--dim); pointer-events: none; }
     .search-wrap input { width: 100%; height: 38px; padding: 0 34px 0 33px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; outline: none; transition: border-color .15s, background .15s; }
@@ -348,6 +349,7 @@
       #nav a.active::after { transform: scaleY(1); }
       body.menu-open .search-wrap { display: block; }
       body.menu-open #nav { display: grid; }
+      #nav a.nav-extra { display: flex; }
       body.menu-open .menu-btn { color: var(--accent); border-color: var(--border-strong); }
       body.menu-open .menu-btn .ic-open { display: none; }
       body.menu-open .menu-btn .ic-close { display: block; }
@@ -828,6 +830,7 @@
     .site-footer nav { display: flex; gap: 18px; flex-wrap: wrap; }
     .site-footer a { color: var(--muted); font-weight: 600; }
     .site-footer a:hover { color: var(--accent); }
+    .site-footer a.active { color: var(--text); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 5px; }
 
     /* ============ RESPONSIVE ============ */
     /* Below 900 px the standings table drops its minor columns so Points always fits; races and the gap move under
@@ -931,6 +934,39 @@
     .next-up .break-note { display: block; margin-top: 6px; color: var(--muted); }
     tr.empty-row td { padding: 28px 16px; text-align: center; color: var(--muted); }
     tr.empty-row:hover { background: none; }
+
+    /* ============ HOW TO JOIN, RULES ============ */
+    .info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+    .info-grid > section { margin: 0; }
+    .info-wide { grid-column: 1 / -1; }
+    .info-pad { padding: 20px 20px 0; }
+    .panel.flush .table-foot.info-pad { padding: 0 20px 16px; }
+    .info-text { margin: 0 0 16px; max-width: 70ch; color: var(--muted); }
+    .info-text:last-child { margin-bottom: 0; }
+    .info-text code { font-family: var(--font-mono); font-size: 13px; color: var(--text); white-space: nowrap; }
+    .info-list { margin: 0; padding-left: 18px; display: grid; gap: 8px; color: var(--muted); }
+    .info-list b { color: var(--text); font-weight: 600; }
+    .info-grid a:not(.btn), .info-foot a:not(.btn) { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .info-grid a:not(.btn):hover { color: var(--accent); }
+    .info-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .info-steps li { counter-increment: step; display: grid; align-content: start; gap: 6px; padding-top: 12px; border-top: 1px solid var(--border-strong); color: var(--muted); }
+    .info-steps li::before { content: counter(step, decimal-leading-zero); font-family: var(--font-mono); font-size: 12px; color: var(--dim); }
+    .info-steps b { font-family: var(--font-display); font-size: 20px; font-weight: 600; font-style: italic; text-transform: uppercase; color: var(--text); line-height: 1.1; }
+    .info-slots { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+    .info-list + .info-slots { margin-top: 16px; }
+    .info-slots li { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: baseline; gap: 12px; padding: 10px 12px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+    .info-slot-game { font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--muted); }
+    .info-slots b { font-weight: 600; }
+    .info-slot-local { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+    .info-points th[scope="row"] { background: none; color: var(--text); font-weight: 600; border-bottom: 0; border-top: 1px solid var(--border); }
+    .info-points tbody tr:first-child th { border-top: 0; }
+    .info-none { color: var(--dim); }
+    .info-foot { margin-top: 16px; }
+    @media (max-width: 860px) {
+      .info-grid { grid-template-columns: minmax(0, 1fr); }
+      .info-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 480px) { .info-steps { grid-template-columns: minmax(0, 1fr); } }
 
     /* ============ REPLAYS & INPUTS ============ */
     .results-table.no-runs .run-th, .results-table.no-runs .run-cell { display: none; }

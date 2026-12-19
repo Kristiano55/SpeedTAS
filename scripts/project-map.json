@@ -172,7 +172,7 @@
     "loading",
     "pages"
    ],
-   "tip": "Routes: home, players, player, history, edition, maps, records, rivalries, versus, videos, and #/tm20 for the TM2020 side. Each render gets a number (newRender / renderTicket in 01-config.js): async page writes check live() first."
+   "tip": "Routes: home, players, player, history, edition, maps, records, rivalries, versus, videos, join, rules, and #/tm20 for the TM2020 side. Each render gets a number (newRender / renderTicket in 01-config.js): async page writes check live() first."
   },
   {
    "id": "pages",
@@ -302,14 +302,32 @@
    "title": "Videos",
    "what": "YouTube uploads: Worker, then the public RSS feed, merged with the saved data/videos.json.",
    "where": [
-    [
-     "assets/js/10-videos.js"
-    ]
+    {
+     "path": "assets/js/10-videos.js",
+     "start_pat": "VIDEOS TAB",
+     "end_pat": "INFO PAGES"
+    }
    ],
    "uses": [
     "data",
     "outside"
    ]
+  },
+  {
+   "id": "info",
+   "parent": "pages",
+   "title": "How to join & rules",
+   "what": "Two static pages from Kristiano's own text: #/join (weekly schedule in UK and local time, steps, what you need, leaderboard links) and #/rules (format, points table from the config, seasons, ties, event names). Linked in the footer, the phone menu and the home page intro.",
+   "where": [
+    {
+     "path": "assets/js/10-videos.js",
+     "start_pat": "INFO PAGES"
+    }
+   ],
+   "uses": [
+    "config"
+   ],
+   "tip": "Rules Kristiano hasn't decided yet (tools, noseboost, late or invalid submissions) are listed in a comment in renderRules: don't add them until he does."
   },
   {
    "id": "charts",

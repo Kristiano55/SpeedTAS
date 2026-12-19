@@ -27,7 +27,7 @@
     function render() {
       setMenu(false);
       renderRoute();
-      document.querySelectorAll('#nav a').forEach(a => {
+      document.querySelectorAll('#nav a, .site-footer a[data-route]').forEach(a => {
         if (a.classList.contains('active')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       });
     }
@@ -36,7 +36,7 @@
     function renderRoute() {
       const live = newRender();
       document.querySelectorAll('nav a').forEach(a => a.classList.remove('active'));
-      const activate = r => {const a = document.querySelector(`#nav a[data-route="${r}"]`); if (a) a.classList.add('active');};
+      const activate = r => document.querySelectorAll(`#nav a[data-route="${r}"], .site-footer a[data-route="${r}"]`).forEach(a => a.classList.add('active'));
       setSeasonTheme(null);
       const route = currentRoute();
       if (ROUTE_GAME === 'tm20' && !DATA.tm20) {
@@ -50,6 +50,12 @@
         return;
       }
       setGame(ROUTE_GAME);
+      /* How to join and Rules don't need results, so they work before TM2020's first edition too. */
+      if (route[0] === 'join' || route[0] === 'rules') {
+        activate('/' + route[0]);
+        if (route[0] === 'join') renderJoin(); else renderRules();
+        return;
+      }
       if (GAME === 'tm20') {
         if (route[0] === 'videos') {location.hash = '#/tm20'; return;}
         if (!RAW.editions.length) {

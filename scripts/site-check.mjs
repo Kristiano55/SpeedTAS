@@ -149,7 +149,7 @@ try {
   await d.mouse.move(0, 0); // leave no hover state behind for the accessibility audits below
   /* "Data updated N ago" by the table: the home page only, from data/updated.json, exact time in <time>. */
   check(await d.evaluate(() => { const el = document.getElementById('dataAge'), t = el && el.querySelector('time'); return !!t && !el.hidden && /^Data updated (just now|\d+ (min|h|days) ago)$/.test(el.textContent) && !isNaN(Date.parse(t.getAttribute('datetime'))) && !!t.title; }), `home says when the data was last updated ("${await d.evaluate(() => (document.getElementById('dataAge') || {}).textContent || '')}")`);
-  const routes = { '#/players': /player/i, '#/history': /history/i, '#/maps': /maps/i, '#/records': /records/i, '#/rivalries': /rival/i, '#/versus': /head/i, '#/videos': /video/i, '#/tm20': /TM2020/i, '#/': /standings/i };
+  const routes = { '#/players': /player/i, '#/history': /history/i, '#/maps': /maps/i, '#/records': /records/i, '#/rivalries': /rival/i, '#/versus': /head/i, '#/videos': /video/i, '#/join': /join/i, '#/rules': /rules/i, '#/tm20/rules': /rules/i, '#/tm20': /TM2020/i, '#/': /standings/i };
   for (const [hash, re] of Object.entries(routes)) { await go(d, hash); check(re.test(await h1(d)), `${hash} renders ("${(await h1(d)).trim()}")`); await audit(d, hash); }
   const profile = await d.evaluate(() => (document.querySelector('#leaderboardTable tbody a') || {}).getAttribute?.('href'));
   if (profile) {
@@ -251,6 +251,11 @@ try {
   }
   await go(d, '#/maps/s2', 2500);
   check(await d.evaluate(() => document.querySelectorAll('.map-tile').length > 0 && !/[\u{1F300}-\u{1FAFF}]/u.test(document.querySelector('main').textContent)), 'maps page has tiles and no emoji');
+  for (const hash of ['#/join', '#/rules', '#/tm20/join']) {
+    await go(d, hash, 1000);
+    check(await d.evaluate(() => !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(document.querySelector('main').textContent) && document.querySelector('.site-footer a.active[aria-current="page"]')), `${hash} has no emoji and is marked in the footer`);
+  }
+  check(await d.evaluate(() => document.body.classList.contains('game-tm20') && document.querySelector('main a[data-game="tmnf"]').getAttribute('href') === '#/' && document.querySelector('.site-footer a[data-route="/rules"]').getAttribute('href') === '#/tm20/rules'), '#/tm20/join keeps the TM2020 theme, its TMNF link and TM2020 footer links');
   await go(d, '#/tm20/history/s1', 3000);
   check(await d.evaluate(() => /TM2020/.test(document.querySelector('.kicker').textContent)), '#/tm20/history/s1 stays on TM2020 data');
   await go(d, '#/player/all/xinferno', 3000); // S1 "Inferno" + S2 "xinferno", merged by the one-letter rule
@@ -294,7 +299,7 @@ try {
   check(await m.isVisible('#nav a[data-route="/videos"]'), 'menu shows every page');
   await m.click('#nav a[data-route="/records"]'); await m.waitForTimeout(1500);
   check(/records/i.test(await h1(m)) && !(await m.evaluate(() => document.body.classList.contains('menu-open'))), 'menu navigates and closes');
-  for (const hash of ['#/', '#/players', '#/history', '#/maps', '#/rivalries', '#/versus']) {
+  for (const hash of ['#/', '#/players', '#/history', '#/maps', '#/rivalries', '#/versus', '#/join', '#/rules']) {
     await go(m, hash);
     check(!(await m.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), `${hash} fits the phone screen`);
     await audit(m, `${hash} on phone`);

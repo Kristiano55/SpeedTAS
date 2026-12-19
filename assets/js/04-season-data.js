@@ -169,7 +169,7 @@
       document.body.classList.toggle('game-tm20', g === 'tm20');
       document.title = g === 'tm20' ? 'SpeedTAS Stats · TM2020' : 'SpeedTAS Stats';
       document.querySelectorAll('#gameSwitch a').forEach(a => a.classList.toggle('active', a.dataset.game === g));
-      document.querySelectorAll('#nav a[data-route]').forEach(a => {
+      document.querySelectorAll('#nav a[data-route], .site-footer a[data-route]').forEach(a => {
         const r = a.dataset.route;
         a.setAttribute('href', g === 'tm20' ? '#/tm20' + (r === '/' ? '' : r) : '#' + r);
       });
@@ -183,10 +183,11 @@
       POINTS = g === 'tm20' ? TM20_POINTS : TMNF_POINTS;
       applyTheme(g);
     }
-    /* In TM2020 mode every in-app link gets the #/tm20 prefix (also for content that renders later). */
+    /* In TM2020 mode every in-app link gets the #/tm20 prefix (also for content that renders later).
+       A link with data-game names its game itself (e.g. "TMNF standings" on a shared page) and is left alone. */
     function prefixLinks(root) {
       if (GAME !== 'tm20') return;
-      root.querySelectorAll('a[href^="#/"]').forEach(a => {
+      root.querySelectorAll('a[href^="#/"]:not([data-game])').forEach(a => {
         const h = a.getAttribute('href');
         if (h === '#/tm20' || h.startsWith('#/tm20/')) return;
         a.setAttribute('href', '#/tm20' + (h === '#/' ? '' : h.slice(1)));

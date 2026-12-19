@@ -1,7 +1,7 @@
 # SpeedTAS — notes for Claude
 
-Trackmania TAS competition stats site (players get one hour to TAS a map). Vanilla HTML/CSS/JS on GitHub Pages,
-no build step: https://kristiano55.github.io/SpeedTAS/ · repo Kristiano55/SpeedTAS (live since 28 Nov 2026;
+Trackmania TAS competition stats site (players get one hour to TAS a map). Vanilla HTML/CSS/JS,
+no build step: https://speedtas-tm.pages.dev/ (Cloudflare Pages, auto-deploys every push to main; the github.io copy still works) · repo Kristiano55/SpeedTAS (live since 28 Nov 2026;
 Kristiano55/SpeedTAS-Testing is the old test copy, push to both until Kristiano says otherwise).
 
 ## Find things fast

@@ -4,7 +4,7 @@
 /* The site's public address: link previews (share/ pages, og tags), the canonical tag and sitemap.xml use it.
    LIVE_ADDRESS is the live site's own address (Cloudflare Pages); empty means it's still the github.io one.
    Any other copy of the repo (SpeedTAS-Testing) always uses its own github.io address. */
-const LIVE_ADDRESS = '';
+const LIVE_ADDRESS = 'https://speedtas-tm.pages.dev/';
 const [OWNER, REPO] = (process.env.GITHUB_REPOSITORY || 'Kristiano55/SpeedTAS').split('/');
 export const SITE = (REPO === 'SpeedTAS' && LIVE_ADDRESS) || `https://${OWNER.toLowerCase()}.github.io/${REPO}/`;
 

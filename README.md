@@ -1,7 +1,7 @@
 # SpeedTAS stats site
 
 Standings, results, records and rivalries for SpeedTAS, the one-hour Trackmania TAS competition.
-Live site: **SpeedTAS** (https://kristiano55.github.io/SpeedTAS/). **SpeedTAS-Testing** is the old test copy; its data
+Live site: **SpeedTAS** (https://speedtas-tm.pages.dev/, also at https://kristiano55.github.io/SpeedTAS/). **SpeedTAS-Testing** is the old test copy; its data
 robot only runs when started by hand. GitHub Pages, plain HTML/CSS/JS, no build step. Link previews take their address
 from the repo the Action runs in.
 

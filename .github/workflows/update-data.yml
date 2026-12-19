@@ -11,6 +11,7 @@ on:
     # Saturday 17:17-21:47 UTC every 30 min: the edition is 18:00-19:00 Lisbon (17-18 UTC in summer, 18-19 UTC in winter),
     # so results are picked up within half an hour of being posted, whatever the season.
     - cron: '17,47 17-21 * * 6'
+    - cron: '17,47 17-21 * * 0'   # Sunday evening: TM2020 editions (Sundays 18:00 UK time)
     - cron: '17 12 * * 0'   # Sunday 12:17 UTC: last try, and the "results still missing?" check
     - cron: '37 3 * * 3'    # Wednesday 03:37 UTC: maintenance (avatars, videos, map pictures, replay inputs backlog)
   workflow_dispatch:

@@ -42,6 +42,10 @@ Kristiano55/SpeedTAS-Testing is the old test copy, push to both until Kristiano 
 - Data commits come from `speedtas-bot` (update-data.yml: Saturday every 30 min 17:17–21:47 UTC, Sunday,
   Wednesday). Problems open a GitHub issue labelled `data-update`; the next clean run closes it.
 
+- Hosting files: `_headers` (cache + Content-Security-Policy; a new external origin must be added there or the site
+  check fails), `404.html`, `robots.txt` (written by share-pages.mjs). Player pictures are saved in `data/avatars/`.
+- The robot is also started by a Cloudflare Worker cron (`docs/robot-cron-worker.js`), GitHub's schedule is the backup.
+
 ## Working from Claude's workspace
 - tmtas.exchange, tmnf.exchange and github.io are usually unreachable from the workspace shell. Test
   network-dependent changes on a branch: push it, `gh workflow run update-data.yml --ref <branch>`, read the log.

@@ -521,15 +521,15 @@ Uses: Outside services
 
 Discord pictures via the Worker (sorted so the file only changes when a picture does), the site's own 128 px copies in data/avatars/ (downloaded when a picture changes), and YouTube uploads linked to editions by title.
 
-- `scripts/lib/media.mjs` lines 1–161:
+- `scripts/lib/media.mjs` lines 1–162:
   - `updateAvatars` 9 — Discord pictures via the Worker
   - `avatarHash` 36
   - `saveAvatarFiles` 48 — the site's own copies of the pictures
-  - `videoEdition` 83
-  - `collectVideos` 99
-  - `fetchChannelList` 109
-  - `relinkVideos` 129
-  - `updateVideos` 142 — YouTube uploads per edition
+  - `videoEdition` 84
+  - `collectVideos` 100
+  - `fetchChannelList` 110
+  - `relinkVideos` 130
+  - `updateVideos` 143 — YouTube uploads per edition
 
 Uses: Outside services
 

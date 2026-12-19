@@ -78,7 +78,8 @@ export async function saveAvatarFiles(avatars, prevLocal = {}, { dir = `${OUT}/a
 
 export const YT_CHANNEL = 'UCSLm9iD-GUV_HhMEc1ee3tA';
 
-export const SEASON3_START = '2027-02-06';
+// Untagged "SpeedTAS N" uploads from 2027 on count as Season 3 (its real start date stays out of the repo until announced).
+export const SEASON3_START = '2027-01-01';
 
 export function videoEdition(title, published) {
   const t = String(title);

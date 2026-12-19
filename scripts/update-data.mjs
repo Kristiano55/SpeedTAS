@@ -224,11 +224,11 @@ function selftest() {
   assert(guardDataset('s3', { editions: [{ edition: '1', results: { A: 0 } }], players: ['A'] }, null).warnings.length === 2, 'guard: bad placement warnings');
   assert(datasetChanges('s3', prevS2, { editions: [...prevS2.editions, { edition: '3', results: { B: 1 } }], players: ['A', 'B'] }).join('|') === 's3 #3 added|s3 new player: `B`', 'changes');
   assert(MAP_SEARCH.s3.name.test('SpeedTAS 3 #4') && MAP_SEARCH.s3.name.test('SpeedTAS S3 #12') && !MAP_SEARCH.s3.name.test('SpeedTAS 2 #3') && !MAP_SEARCH.s3.name.test('SpeedTAS 30 #3'), 'S3 map names');
-  const sched = readSchedule(`s3: {label: 'Season 3', short: 'S3', bestOf: 9, editions: 12, start: '2027-02-06'}\n const SCHEDULE_BREAKS = ['2027-02-20'];\n const EDITION_HOUR_LISBON = 18;`);
-  assert(sched && sched.total === 12 && sched.start === '2027-02-06' && sched.breaks[0] === '2027-02-20' && sched.hour === 18, 'schedule parse');
-  assert(expectedEditions(sched, new Date('2027-02-06T20:00:00Z')) === 0, 'expected: edition day itself');
-  assert(expectedEditions(sched, new Date('2027-02-07T14:00:00Z')) === 1, 'expected: next day');
-  assert(expectedEditions(sched, new Date('2027-02-21T14:00:00Z')) === 2, 'expected: break skipped');
+  const sched = readSchedule(`s3: {label: 'Season 3', short: 'S3', bestOf: 9, editions: 12, start: '2030-01-05'}\n const SCHEDULE_BREAKS = ['2030-01-19'];\n const EDITION_HOUR_LISBON = 18;`);
+  assert(sched && sched.total === 12 && sched.start === '2030-01-05' && sched.breaks[0] === '2030-01-19' && sched.hour === 18, 'schedule parse');
+  assert(expectedEditions(sched, new Date('2030-01-05T20:00:00Z')) === 0, 'expected: edition day itself');
+  assert(expectedEditions(sched, new Date('2030-01-06T14:00:00Z')) === 1, 'expected: next day');
+  assert(expectedEditions(sched, new Date('2030-01-20T14:00:00Z')) === 2, 'expected: break skipped');
   assert(expectedEditions(sched, new Date('2026-11-27T12:00:00Z')) === 0, 'expected: before the season');
   assert(validTm2020Script('0 seed 31893439\n0 accel 1\n280 steer 1\n290 steer -9\n300 steer left\n500 flags 2\n900 respawn\n'), 'tm2020 script ok');
   assert(!validTm2020Script('0 steer -55685\n0 press up\n0.01 steer 58323\n'), 'tmnf script is not tm2020');

@@ -1,6 +1,7 @@
 // scripts/lib/media.mjs — Discord avatars via the Worker, YouTube uploads linked to editions.
 // Part of scripts/update-data.mjs (see the top of that file for what a run does).
-import { OUT, get, readJson, writeJson } from './common.mjs';
+import { mkdir, readdir, unlink, writeFile } from 'node:fs/promises';
+import { OUT, REPORT, cleanText, get, readJson, writeJson } from './common.mjs';
 import { stripTags } from './events.mjs';
 
 export const WORKER = 'https://speedtas-api.kristianogeorgiev652.workers.dev';
@@ -29,6 +30,50 @@ export async function updateAvatars(previous) {
   // Sorted, so the file only changes when a picture does (the Worker answers batches in any order).
   const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
   return { players: sorted(players), avatars: sorted(avatars), calls };
+}
+
+/* The picture hash in a Discord avatar URL (…/avatars/<id>/<hash>.png); null for Discord's default pictures. */
+export function avatarHash(url) {
+  const m = /^https:\/\/cdn\.discordapp\.com\/avatars\/\d+\/((?:a_)?[0-9a-f]{8,64})\.\w+/.exec(String(url || ''));
+  return m ? m[1] : null;
+}
+
+export const AVATAR_MAX_BYTES = 200 * 1024;
+
+/* The site's own copies of the pictures: data/avatars/<discordId>.webp at 128 px, so a player who changes their
+   picture (or a Discord CDN hiccup) doesn't break the site. Downloaded only when the hash changed or the file is
+   missing; a failed download keeps the previous file (and its hash) and adds a note. Files of players who are gone
+   or no longer have their own picture are deleted. Returns local = {discordId: hash of the saved file}, which
+   avatars.json carries so the site only asks for files that exist. */
+export async function saveAvatarFiles(avatars, prevLocal = {}, { dir = `${OUT}/avatars` } = {}) {
+  await mkdir(dir, { recursive: true });
+  const have = new Set((await readdir(dir)).filter((f) => /^\d+\.webp$/.test(f)));
+  const local = {}, failed = [];
+  let fetched = 0;
+  for (const [id, url] of Object.entries(avatars)) {
+    const hash = avatarHash(url), file = `${id}.webp`, old = have.has(file) ? prevLocal[id] : null;
+    if (!hash) continue;
+    if (old === hash) { local[id] = hash; continue; }
+    try {
+      // Animated pictures (a_…) stay animated: Discord serves those as animated WebP on request.
+      const res = await get(`https://cdn.discordapp.com/avatars/${id}/${hash}.webp?size=128${hash.startsWith('a_') ? '&animated=true' : ''}`);
+      const type = res.headers.get('content-type') || '', size = +res.headers.get('content-length') || 0;
+      if (!res.ok || !type.startsWith('image/webp')) throw new Error(`HTTP ${res.status} ${type}`);
+      if (size > AVATAR_MAX_BYTES) throw new Error(`${size} bytes`);
+      const body = Buffer.from(await res.arrayBuffer());
+      if (body.length > AVATAR_MAX_BYTES) throw new Error(`${body.length} bytes`);
+      await writeFile(`${dir}/${file}`, body);
+      local[id] = hash; fetched++;
+    } catch (err) {
+      failed.push(`${id} (${cleanText(err.message)})`);
+      if (old) local[id] = old; // keep last run's picture
+    }
+  }
+  let removed = 0;
+  for (const f of have) if (!local[f.slice(0, -5)]) { await unlink(`${dir}/${f}`).catch(() => {}); removed++; }
+  if (failed.length) REPORT.notes.push(`avatars: ${failed.length} picture(s) not downloaded, kept the previous copy where there was one: ${failed.slice(0, 10).join(', ')}${failed.length > 10 ? ', …' : ''}`);
+  const sorted = Object.fromEntries(Object.entries(local).sort(([a], [b]) => a.localeCompare(b)));
+  return { local: sorted, fetched, failed: failed.length, removed };
 }
 
 export const YT_CHANNEL = 'UCSLm9iD-GUV_HhMEc1ee3tA';

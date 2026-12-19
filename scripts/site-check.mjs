@@ -25,7 +25,7 @@ async function audit(page, label) {
 }
 
 const ROOT = process.cwd();
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
 const server = http.createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
   try {
@@ -84,6 +84,25 @@ try {
     return !(maps[key] || {})[decodeURIComponent(m[2])];
   }), 'latest result shows its map (when the map is known)'); // sample S3 has no map data
   check(/ · SpeedTAS Stats$/.test(await d.title()), `tab title follows the page ("${await d.title()}")`);
+  // Avatars: the site's own copy first (Discord as its fallback) while it holds the current picture, Discord first
+  // once the picture changed; a copy that doesn't load falls back to Discord, then to initials.
+  check(await d.evaluate(async () => {
+    const name = 'Avatar Check', id = '123456789012345678', saved = [DISCORD_IDS[playerKey(name)], DISCORD_AVATARS[id], LOCAL_AVATARS[id]];
+    DISCORD_IDS[playerKey(name)] = id; DISCORD_AVATARS[id] = `https://cdn.discordapp.com/avatars/${id}/abcdef12.png?size=128`; LOCAL_AVATARS[id] = 'abcdef12';
+    const [first, alt] = avatarSources(name);
+    LOCAL_AVATARS[id] = '0123abcd';
+    const [first2, alt2] = avatarSources(name);
+    LOCAL_AVATARS[id] = 'abcdef12';
+    const box = document.createElement('div'); box.style.cssText = 'position:fixed;top:0;left:0'; box.innerHTML = avatarHTML(name, 40); document.body.appendChild(box); // on screen: lazy pictures load
+    const seen = [box.firstElementChild.getAttribute('src')];
+    new MutationObserver((ms) => ms.forEach((m) => m.target.src && seen.push(m.target.getAttribute('src')))).observe(box, { attributes: true, attributeFilter: ['src'], subtree: true });
+    for (let i = 0; i < 40 && box.querySelector('img'); i++) await new Promise((r) => setTimeout(r, 50));
+    const fell = !!box.querySelector('.avatar') && seen.length === 2;
+    box.remove();
+    [DISCORD_IDS[playerKey(name)], DISCORD_AVATARS[id], LOCAL_AVATARS[id]] = saved;
+    return first === `data/avatars/${id}.webp?v=abcdef12` && /^https:\/\/cdn\.discordapp\.com\/avatars\/.*abcdef12\.webp\?size=128$/.test(alt)
+      && first2 === alt && alt2 === `data/avatars/${id}.webp?v=0123abcd` && fell && seen[1] === alt;
+  }), 'avatars: own copy first, then Discord, then initials');
   const more = await d.$('#boardMore');
   if (more) {
     await more.click(); await d.waitForTimeout(200);

@@ -92,7 +92,10 @@
       g.save(); g.beginPath(); g.arc(ax + ar, ay + ar, ar, 0, Math.PI * 2); g.clip();
       let drewPhoto = false;
       const photo = getAvatarOverride(p.name);
-      if (photo && allowPhoto) {try {const img = await loadImage(photo); g.drawImage(img, ax, ay, ar * 2, ar * 2); drewPhoto = true;} catch (e) {}}
+      for (const src of allowPhoto ? [photo, avatarAlt(p.name)] : []) {
+        if (!src || drewPhoto) continue;
+        try {const img = await loadImage(src); g.drawImage(img, ax, ay, ar * 2, ar * 2); drewPhoto = true;} catch (e) {}
+      }
       if (!drewPhoto) {g.fillStyle = colorForName(p.name); g.fillRect(ax, ay, ar * 2, ar * 2); g.fillStyle = ink; g.font = `900 72px ${display}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(initials(p.name), ax + ar, ay + ar + 4); g.textAlign = 'left'; g.textBaseline = 'alphabetic';}
       g.restore();
       // name + rank
@@ -424,12 +427,12 @@
       return {ids: {}, avatars: {}};
     }
     function saveAvatarStore() {
-      try {localStorage.setItem(AVATAR_STORE_KEY, JSON.stringify({t: Date.now(), ids: DISCORD_IDS, avatars: DISCORD_AVATARS}));} catch (e) {}
+      try {localStorage.setItem(AVATAR_STORE_KEY, JSON.stringify({t: Date.now(), ids: DISCORD_IDS, avatars: DISCORD_AVATARS, local: LOCAL_AVATARS}));} catch (e) {}
     }
     /* Pictures from the last visit appear instantly and stay if Discord/the Worker is having a bad moment. */
     function prefillAvatarsFromStore() {
       const v = readAvatarStore();
-      DISCORD_IDS = {...v.ids}; DISCORD_AVATARS = {...v.avatars};
+      DISCORD_IDS = {...v.ids}; DISCORD_AVATARS = {...v.avatars}; LOCAL_AVATARS = {...v.local};
     }
     async function fetchAvatarsInBatches(proxyUrl, ids, batchSize = 20) {
       const avatars = {}, transient = new Set(), queue = [...ids];
@@ -464,7 +467,8 @@
       }, delay));
     }
 
-    /* data/avatars.json is written by the GitHub Action ({players: {name: discordId}, avatars: {discordId: url}}),
+    /* data/avatars.json is written by the GitHub Action ({players: {name: discordId}, avatars: {discordId: url},
+       local: {discordId: hash}}; local lists the site's own copies in data/avatars/, older files have none),
        so a visit normally needs no Worker or Discord lookups at all. The Worker is only asked about players the
        file has no picture for, at most once a day per browser. */
     const AVATAR_CHECK_KEY = 'speedtas_avatar_check_t';
@@ -474,6 +478,8 @@
       if (!file || !file.players || !Object.keys(file.players).length) return false;
       Object.entries(file.players).forEach(([name, id]) => {if (/^\d{15,25}$/.test(String(id))) DISCORD_IDS[playerKey(name)] = String(id);});
       Object.entries(file.avatars || {}).forEach(([id, url]) => {if (url) DISCORD_AVATARS[id] = url;});
+      LOCAL_AVATARS = {};
+      Object.entries(file.local || {}).forEach(([id, hash]) => {if (/^\d{15,25}$/.test(id) && AVATAR_HASH_RE.test(String(hash))) LOCAL_AVATARS[id] = String(hash);});
       saveAvatarStore();
       const missing = [...new Set(Object.values(DISCORD_IDS))].filter(id => !DISCORD_AVATARS[id] && !(file.avatars && id in file.avatars && file.avatars[id] === null));
       let last = 0; try {last = +localStorage.getItem(AVATAR_CHECK_KEY) || 0;} catch (e) {}

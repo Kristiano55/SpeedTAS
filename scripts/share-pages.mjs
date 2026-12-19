@@ -20,7 +20,7 @@ const ALL = process.argv.includes('--all');
 const ROOT = process.cwd();
 
 /* ---------- local server + browser ---------- */
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain' };
 const server = http.createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
   try {
@@ -44,6 +44,7 @@ page.on('pageerror', (e) => console.warn('page error:', e.message));
 // A Discord picture that fails to load becomes initials at the same size (the site's fallback doesn't keep the size).
 await page.addInitScript(() => {
   window.__shareAvatarFallback = (img, encoded) => {
+    if (img.dataset.alt) { img.src = img.dataset.alt; img.removeAttribute('data-alt'); return; } // own copy, then Discord
     const name = decodeURIComponent(encoded), size = parseInt(img.style.width, 10) || 32;
     const div = document.createElement('div');
     div.className = 'avatar';
@@ -97,10 +98,14 @@ async function shoot(html, file) {
       document.body.appendChild(stage);
     }
     stage.innerHTML = html.replace(/onerror="handleAvatarError\(/g, 'onerror="__shareAvatarFallback(');
-    const imgs = [...stage.querySelectorAll('img')], wanted = imgs.filter((i) => /discordapp|tmnf\.exchange|ytimg/.test(i.src)).length;
-    await Promise.race([Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => { i.addEventListener('load', r); i.addEventListener('error', r); })))), new Promise((r) => setTimeout(r, 8000))]);
+    // Pictures: Discord avatars, the site's own avatar copies, map pictures, video thumbnails.
+    const PICTURE = /discordapp|\/data\/avatars\/|tmnf\.exchange|ytimg/;
+    const imgs = [...stage.querySelectorAll('img')], wanted = imgs.filter((i) => PICTURE.test(i.src)).length;
+    // Twice: an avatar whose own copy fails switches to its Discord URL (data-alt) and loads again.
+    const settle = () => Promise.all([...stage.querySelectorAll('img')].map((i) => (i.complete ? null : new Promise((r) => { i.addEventListener('load', r); i.addEventListener('error', r); }))));
+    await Promise.race([settle().then(settle), new Promise((r) => setTimeout(r, 8000))]);
     await document.fonts.ready;
-    const loaded = [...stage.querySelectorAll('img')].filter((i) => /discordapp|tmnf\.exchange|ytimg/.test(i.src) && i.naturalWidth > 0).length;
+    const loaded = [...stage.querySelectorAll('img')].filter((i) => PICTURE.test(i.src) && i.naturalWidth > 0).length;
     return { complete: loaded >= wanted };
   }, html);
   await mkdir(dirname(file), { recursive: true });

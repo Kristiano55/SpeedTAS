@@ -188,11 +188,22 @@
         return u.toString();
       } catch (e) {return url;}
     }
-    function getAvatarOverride(name) {
-      if (Object.prototype.hasOwnProperty.call(AVATAR_OVERRIDES_CACHE, name)) return AVATAR_OVERRIDES_CACHE[name];
+    /* [first choice, fallback] for a player's picture: their custom photo; else the site's own copy
+       (data/avatars/<id>.webp, saved by the robot) while it holds the current Discord picture, with Discord as the
+       fallback; Discord first once the picture changed and the copy is older. No local file listed, no request for it. */
+    const AVATAR_HASH_RE = /^(a_)?[0-9a-f]{8,64}$/;
+    function avatarSources(name) {
+      if (Object.prototype.hasOwnProperty.call(AVATAR_OVERRIDES_CACHE, name)) return [AVATAR_OVERRIDES_CACHE[name], ''];
       const id = discordIdFor(name);
-      return id ? sizedAvatar(DISCORD_AVATARS[id] || null) : null;
+      if (!id) return [null, ''];
+      const url = DISCORD_AVATARS[id] || null, remote = sizedAvatar(url), hash = LOCAL_AVATARS[id];
+      const local = hash && AVATAR_HASH_RE.test(hash) ? `data/avatars/${id}.webp?v=${hash}` : null;
+      if (!local || !remote) return [local || remote, ''];
+      const current = (/\/avatars\/\d+\/([^/.]+)\./.exec(url) || [])[1];
+      return current === hash ? [local, remote] : [remote, local];
     }
+    function getAvatarOverride(name) {return avatarSources(name)[0];}
+    function avatarAlt(name) {return avatarSources(name)[1];}
     function saveAvatarOverride(name, dataUrl) {
       try {localStorage.setItem(AVATAR_KEY_PREFIX + encodeURIComponent(name), dataUrl); AVATAR_OVERRIDES_CACHE[name] = dataUrl; return true;}
       catch (e) {

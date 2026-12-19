@@ -160,9 +160,9 @@
     }
     function avatarHTML(name, size) {
       const s = size || 32;
-      const photo = getAvatarOverride(name);
+      const [photo, alt] = avatarSources(name);
       if (photo) {
-        return `<img src="${escapeHtml(photo)}" alt="" loading="lazy" onerror="handleAvatarError(this,'${encodeURIComponent(name).replace(/'/g, '%27')}')" style="width:${s}px;height:${s}px;border-radius:50%;object-fit:cover;flex-shrink:0;background:${colorForName(name)};display:inline-block;vertical-align:middle;">`;
+        return `<img src="${escapeHtml(photo)}"${alt ? ` data-alt="${escapeHtml(alt)}"` : ''} alt="" loading="lazy" onerror="handleAvatarError(this,'${encodeURIComponent(name).replace(/'/g, '%27')}')" style="width:${s}px;height:${s}px;border-radius:50%;object-fit:cover;flex-shrink:0;background:${colorForName(name)};display:inline-block;vertical-align:middle;">`;
       }
       const c = colorForName(name);
       return `<div class="avatar" style="background:${c};${size ? `width:${size}px;height:${size}px;font-size:${size * 0.35}px;` : ''}" data-name="${escapeHtml(name)}" aria-hidden="true">${escapeHtml(initials(name))}</div>`;
@@ -179,9 +179,10 @@
         if (tmp.firstElementChild) div.replaceWith(tmp.firstElementChild);
       });
     }
-    /* If a Discord CDN image 404s or is unreachable, swap it for the same
-       colored-initials avatar avatarHTML() would have used anyway. */
+    /* A picture that doesn't load tries its fallback (data-alt: Discord for the site's own copy, or the other way
+       round), then becomes the same coloured-initials avatar avatarHTML() would have used anyway. */
     function handleAvatarError(img, encodedName) {
+      if (img.dataset.alt) {img.src = img.dataset.alt; img.removeAttribute('data-alt'); return;}
       const name = decodeURIComponent(encodedName);
       queueAvatarRefresh(discordIdFor(name));
       const s = img.clientWidth || img.offsetWidth || 32;

@@ -293,7 +293,7 @@
     #nav a:hover { color: var(--text); }
     #nav a.active { color: var(--text); }
     #nav a.active::after { transform: scaleX(1); }
-    #nav a.nav-extra { display: none; } /* How to join and Rules: in the phone menu and the footer, so the header stays on one row */
+    /* How to join (labelled "Join") and Rules sit in the menu at every width */
     .search-wrap { position: relative; flex: 1 1 190px; max-width: 250px; min-width: 0; }
     .search-wrap svg { position: absolute; left: 11px; top: 50%; width: 15px; height: 15px; transform: translateY(-50%); color: var(--dim); pointer-events: none; }
     .search-wrap input { width: 100%; height: 38px; padding: 0 34px 0 33px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; outline: none; transition: border-color .15s, background .15s; }
@@ -316,17 +316,19 @@
       #nav a::after { left: 10px; right: 10px; }
     }
     @media (max-width: 1365px) { /* room for the full placeholder */
+      #nav a { padding: 0 8px; }
+      #nav a::after { left: 8px; right: 8px; }
       .search-wrap kbd { display: none; }
       .search-wrap input { padding-right: 10px; }
     }
-    @media (max-width: 1240px) {
+    @media (max-width: 1279px) {
       .site-header { padding-top: 9px; }
       .logo { order: 1; }
       .search-wrap { order: 2; flex: 1 1 140px; margin-left: auto; max-width: 320px; }
       .tools { order: 3; }
       .nav-row { order: 4; flex: 1 1 100%; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); border-top: 1px solid var(--border); }
-      #nav a { min-height: 46px; font-size: 16px; padding: 0 11px; }
-      #nav a::after { left: 11px; right: 11px; }
+      #nav a { min-height: 46px; font-size: 16px; padding: 0 9px; }
+      #nav a::after { left: 9px; right: 9px; }
     }
     @media (max-width: 560px) {
       .search-wrap kbd, .tools .discord { display: none; }

@@ -92,6 +92,13 @@ try {
   const d = await newPage({ width: 1440, height: 900 });
   await d.goto(BASE); await d.waitForTimeout(3000);
   check(/standings/i.test(await h1(d)), `home renders ("${await h1(d)}")`);
+  for (const width of [1440, 1280, 1024]) { // How to join and Rules stay in the main menu, header on one row from 1280 px
+    await d.setViewportSize({ width, height: 900 });
+    check(await d.evaluate((w) => { const n = document.getElementById('nav'), r = (a) => a.getBoundingClientRect();
+      const ok = [...n.querySelectorAll('.nav-extra')].every((a) => r(a).width > 0 && r(a).right <= r(n).right + 1);
+      return ok && n.scrollWidth <= n.clientWidth && (w < 1280 || document.querySelector('.site-header').getBoundingClientRect().height < 70); }, width), `Join and Rules visible in the menu at ${width} px`);
+  }
+  await d.setViewportSize({ width: 1440, height: 900 });
   check(await d.evaluate(() => document.querySelectorAll('#leaderboardTable tbody tr:not(.empty-row)').length > 0 || /Season 3/.test(document.querySelector('h1').textContent)), 'home table has rows');
   await toChart(d, '#progressChart');
   check(await d.evaluate(() => !!(window.Chart && Chart.getChart(document.getElementById('progressChart')))), 'title-race chart drawn');

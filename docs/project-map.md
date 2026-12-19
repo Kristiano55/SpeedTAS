@@ -583,7 +583,7 @@ npm run check: stamps assets, rebuilds this map, runs the self-test and site-che
 
 Good to know: After changing code: npm run check, then commit index.html, 404.html and docs/project-map.md with the change. site-check serves the site with the headers from _headers and fails on any Content-Security-Policy violation: a new outside service needs a line there.
 
-- `scripts/site-check.mjs` lines 1–396:
+- `scripts/site-check.mjs` lines 1–403:
   - `audit` 21 — accessibility check of a page
   - `headersFor` 40
   - `newPage` 64

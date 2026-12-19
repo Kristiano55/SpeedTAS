@@ -429,6 +429,8 @@
     h2.section-title::before { content: ''; width: 8px; height: 20px; background: var(--accent); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); flex: none; }
     .head-row h2.section-title { margin: 0; }
     .head-note { color: var(--muted); font-size: 13px; }
+    .data-age { color: var(--dim); font-size: 12px; white-space: nowrap; }
+    .data-age[hidden] { display: none; }
     .panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
     .panel-label { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--muted); }
     .breadcrumb { margin-bottom: 18px; font-family: var(--font-mono); font-size: 12px; color: var(--dim); }
@@ -1008,6 +1010,19 @@
     .honor-champion, .honor-tag.honor-champion { --honor: var(--gold); }
     .honor-runner, .honor-tag.honor-runner { --honor: var(--silver); }
     .honor-tag { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--honor); color: var(--honor); font-weight: 600; font-size: .85rem; white-space: nowrap; }
+    /* Phones: the standings table comes within about a screen and a half. Champion and runner-up share one row,
+       and the home page's side notes, stat strip and other-finisher chips (all on other pages too) are left out. */
+    @media (max-width: 599px) {
+      .honors { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+      .honor { flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; padding: 10px 12px; }
+      .honor-icon { width: 20px; height: 20px; }
+      .honor > div { flex-basis: calc(100% - 30px); }
+      .honor .panel-label { overflow-wrap: anywhere; }
+      .honor .btn { min-height: 30px; padding: 0 10px; font-size: 12px; }
+      .home-side .notes, .stat-strip, .latest-rest, .latest .podium-label { display: none; }
+      .latest { gap: 16px; }
+      .home-grid { margin-bottom: 28px; }
+    }
     .card-preview { width: 100%; border-radius: 8px; display: block; margin-bottom: 12px; }
     .post-text { white-space: pre-wrap; }
     @media (max-width: 720px) { .map-card { flex-direction: column; } .map-thumb { flex-basis: auto; } }

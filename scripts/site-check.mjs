@@ -83,6 +83,7 @@ async function newPage(viewport, { blockCharts = false, slow = null, missing = n
 const h1 = (page) => page.evaluate(() => (document.querySelector('h1') || {}).textContent || '');
 /* Chart.js loads only once a chart box is near the screen: scroll to it first. */
 const toChart = async (page, sel, wait = 1500) => { await page.evaluate((q) => { const el = document.querySelector(q); if (el) el.scrollIntoView({ block: 'center' }); }, sel); await page.waitForTimeout(wait); };
+const srStatus = (page) => page.evaluate(() => (document.getElementById('srStatus') || {}).textContent || '');
 const go = async (page, hash, wait = 1500) => { await page.evaluate((h) => { location.hash = h; }, hash); await page.waitForTimeout(wait); };
 
 try {
@@ -108,9 +109,27 @@ try {
   check(/ · SpeedTAS Stats$/.test(await d.title()), `tab title follows the page ("${await d.title()}")`);
   const more = await d.$('#boardMore');
   if (more) {
-    await more.click(); await d.waitForTimeout(200);
+    await more.click(); await d.waitForTimeout(400);
     check(await d.evaluate(() => !document.querySelector('#leaderboardTable .extra-row') && !document.getElementById('boardMore')), '"Show all players" reveals the full table');
+    check(/^Showing all \d+ players$/.test(await srStatus(d)), `"Show all players" is announced ("${await srStatus(d)}")`);
   }
+  /* Table changes that keep focus where it is are announced in one polite status region outside main. */
+  check(await d.evaluate(() => { const r = document.getElementById('srStatus'); return !!r && r.getAttribute('role') === 'status' && !main.contains(r); }), 'home has one polite status region outside the page content');
+  await d.click('#leaderboardTable th[data-key="wins"]'); await d.waitForTimeout(400);
+  check((await srStatus(d)) === 'Sorted by wins, highest first', `sorting is announced ("${await srStatus(d)}")`);
+  await d.keyboard.press('Enter'); await d.waitForTimeout(400);
+  check((await srStatus(d)) === 'Sorted by wins, lowest first', `sorting again by keyboard is announced ("${await srStatus(d)}")`);
+  await d.click('#leaderboardTable th[data-key="points"]'); await d.waitForTimeout(400); // back to the normal order for the checks below
+  const rangeBtn = await d.$('[data-filter="5"]');
+  if (rangeBtn) {
+    await rangeBtn.click(); await d.waitForTimeout(400);
+    check((await srStatus(d)) === 'Showing the last 5 editions', `range filter is announced ("${await srStatus(d)}")`);
+    await d.click('[data-filter="all"]'); await d.waitForTimeout(400);
+    check(/^Showing all \d+ editions?$/.test(await srStatus(d)), `"All editions" is announced ("${await srStatus(d)}")`);
+  }
+  await d.mouse.move(0, 0); // leave no hover state behind for the accessibility audits below
+  /* "Data updated N ago" by the table: the home page only, from data/updated.json, exact time in <time>. */
+  check(await d.evaluate(() => { const el = document.getElementById('dataAge'), t = el && el.querySelector('time'); return !!t && !el.hidden && /^Data updated (just now|\d+ (min|h|days) ago)$/.test(el.textContent) && !isNaN(Date.parse(t.getAttribute('datetime'))) && !!t.title; }), `home says when the data was last updated ("${await d.evaluate(() => (document.getElementById('dataAge') || {}).textContent || '')}")`);
   const routes = { '#/players': /player/i, '#/history': /history/i, '#/maps': /maps/i, '#/records': /records/i, '#/rivalries': /rival/i, '#/versus': /head/i, '#/videos': /video/i, '#/tm20': /TM2020/i, '#/': /standings/i };
   for (const [hash, re] of Object.entries(routes)) { await go(d, hash); check(re.test(await h1(d)), `${hash} renders ("${(await h1(d)).trim()}")`); await audit(d, hash); }
   const profile = await d.evaluate(() => (document.querySelector('#leaderboardTable tbody a') || {}).getAttribute?.('href'));
@@ -227,8 +246,10 @@ try {
     return names.indexOf('Kristiano') > -1 && names.indexOf('Kristiano') < names.indexOf('Magnus');
   }), 'equal season points: more wins ranks higher');
   check(await d.evaluate(() => !!document.querySelector('[data-table-season="s1"].active') && !document.getElementById('liveSlot')), 'season page marks its season and has no live banner');
+  check(await d.evaluate(() => !document.getElementById('dataAge')), 'season archive page has no "Data updated" line');
   await d.click('[data-table-season="s2"]'); await d.waitForTimeout(2000);
   check(/Season 2/i.test(await h1(d)), 'season switcher opens Season 2');
+  check((await srStatus(d)) === 'Showing Season 2 standings', `season switcher is announced ("${await srStatus(d)}")`);
   await go(d, '#/', 1500);
   await go(d, '#/videos', 2500);
   check(await d.evaluate(() => document.querySelectorAll('.video-card').length > 0), 'videos list from the saved file when YouTube is down');
@@ -264,6 +285,16 @@ try {
     await m.setViewportSize({ width, height: 844 }); await m.waitForTimeout(300);
     check(await m.evaluate(() => { const c = document.querySelector('#leaderboardTable tbody tr:not(.empty-row) .pts-cell'); if (!c) return true; const w = c.closest('.table-wrap').getBoundingClientRect(); return c.getBoundingClientRect().right <= w.right + 1; }), `standings table shows Points without scrolling at ${width} px`);
   }
+  /* Phone first screen: the standings table starts within about a screen and a half (it was ~2.3 screens down). */
+  for (const hash of ['#/', '#/standings/s1']) {
+    await go(m, hash, 2500);
+    for (const width of [360, 390]) {
+      await m.setViewportSize({ width, height: 844 }); await m.waitForTimeout(300);
+      const top = await m.evaluate(() => { const t = document.getElementById('leaderboardTable'); return t ? Math.round(t.getBoundingClientRect().top + scrollY) : -1; });
+      check(top > 0 && top <= 844 * 1.6, `${hash} at ${width} px: standings table starts ${top} px down (at most 1.6 screens)`);
+    }
+  }
+  await go(m, '#/');
   await m.setViewportSize({ width: 390, height: 844 });
   check(!m.errors.length, `no script errors on phone${m.errors.length ? ': ' + m.errors.join(' | ') : ''}`);
 
@@ -315,12 +346,14 @@ try {
 
   /* ---------- slow and missing data files ---------- */
   console.log('Slow Season 1, no events.json');
-  const s = await newPage({ width: 1440, height: 900 }, { slow: /\/data\/s1\.json/, missing: /\/data\/(events|times)\.json/ });
+  const s = await newPage({ width: 1440, height: 900 }, { slow: /\/data\/s1\.json/, missing: /\/data\/(events|times|updated)\.json/ });
   await s.goto(BASE + '#/players'); await s.waitForTimeout(1000); // Season 1 (preloading in the background) is still on its way
   check(await s.evaluate(() => !window.Chart && !document.querySelector('script[src*="vendor/chart"]')), 'Chart.js is not loaded on a page without charts');
   await go(s, '#/history/s1', 200); await go(s, '#/maps/s2', 4500);
   check(/maps/i.test(await h1(s)) && (await s.evaluate(() => location.hash)) === '#/maps/s2', `a slow season load doesn't paint over the next page ("${(await h1(s)).trim()}")`);
   check(await s.evaluate(() => document.querySelectorAll('.map-tile').length > 0), 'maps page works without events.json and times.json');
+  await go(s, '#/', 2500);
+  check(await s.evaluate(() => { const el = document.getElementById('dataAge'); return !!el && el.hidden; }), 'no "Data updated" line without updated.json');
   check(!s.errors.length, `no script errors with slow and missing files${s.errors.length ? ': ' + s.errors.join(' | ') : ''}`);
 
   /* ---------- chart library missing ---------- */

@@ -140,6 +140,7 @@
       <div class="head-row">
         <h2 class="section-title">${archive || seasonDone ? 'Final table' : 'Championship table'}</h2>${GAME === 'tmnf' ? seasonSeg(homeKey, 'table-season', seasonOptions().filter(([k]) => !(isOffSeason() && k === curKey()))) : ''}${!archive && info && info.bestOf ? `<span class="head-note">Best ${info.bestOf} of ${info.editions} count · dropped results are struck through</span>` : ''}
         <div class="toolbar-group">
+          ${HOME_PAGE ? '' : '<span class="data-age" id="dataAge" hidden></span>'}
           <div class="seg" role="group" aria-label="Leaderboard range">
             <button type="button" class="filter-btn ${range === 'all' ? 'active' : ''}" data-filter="all" aria-pressed="${range === 'all'}">All editions</button>
             ${rangeOpts.map(n => `<button type="button" class="filter-btn ${range === String(n) ? 'active' : ''}" data-filter="${n}" aria-pressed="${range === String(n)}">Last ${n}</button>`).join('')}
@@ -197,10 +198,15 @@
 
       setupSortableTable(board);
       main.querySelectorAll('[data-filter]').forEach(b => {
-        b.addEventListener('click', () => {leaderboardFilter = b.dataset.filter; renderHome(HOME_PAGE);});
+        b.addEventListener('click', () => {
+          leaderboardFilter = b.dataset.filter; renderHome(HOME_PAGE);
+          announce(b.dataset.filter === 'all' ? `Showing all ${plural(totalEditions, 'edition')}` : `Showing the last ${b.dataset.filter} editions`);
+        });
       });
       main.querySelectorAll('[data-table-season]').forEach(b => b.addEventListener('click', () => {
-        const k = b.dataset.tableSeason; goSeason(k === viewKey() ? '/' : '/standings/' + k); // the home page already shows viewKey()
+        const k = b.dataset.tableSeason;
+        HOME_ANNOUNCE = {key: k, msg: `Showing ${labelFor(k)} standings`}; // said once that season's table is drawn
+        goSeason(k === viewKey() ? '/' : '/standings/' + k); // the home page already shows viewKey()
       }));
       document.getElementById('exportCsv').addEventListener('click', () => exportLeaderboardCSV(sorted));
       const more = document.getElementById('boardMore');
@@ -208,6 +214,7 @@
         boardExpanded = true;
         document.querySelectorAll('#leaderboardTable .extra-row').forEach(r => r.classList.remove('extra-row'));
         more.parentNode.remove();
+        announce(`Showing all ${sorted.length} players`);
         const next = document.querySelector(`#leaderboardTable tbody tr:nth-child(${BOARD_PREVIEW + 1}) a`); if (next) next.focus();
       });
       if (GAME === 'tmnf') bindHonors(homeKey, D);
@@ -215,6 +222,10 @@
       startCountdown();
       if (GAME === 'tmnf' && !HOME_PAGE) startLiveBanner();
       const live = renderTicket();
+      statusRegion();
+      if (HOME_ANNOUNCE && HOME_ANNOUNCE.key === homeKey) announce(HOME_ANNOUNCE.msg);
+      HOME_ANNOUNCE = null;
+      if (!HOME_PAGE) showDataAge(live);
       if (archivesPending) Promise.all([loadSeason1(), loadSeason2()]).catch(() => {}).then(() => {if (live()) renderHome(HOME_PAGE);});
       renderProgressChart(players, editionOrder, ranked);
       if (latestEdition) fillLatestMap(homeKey, latestEdition, sk);
@@ -268,6 +279,7 @@
           else {sortState.key = th.dataset.key; sortState.dir = 'desc';}
           const key = th.dataset.key;
           renderHome(HOME_PAGE);
+          announce(sortMessage(sortState));
           // renderHome rebuilds the table, so hand keyboard focus back to the header that was used
           const again = document.querySelector(`#leaderboardTable th[data-key="${key}"]`); if (again) again.focus();
         };
@@ -280,6 +292,52 @@
         th.addEventListener('click', sortBy);
         th.addEventListener('keydown', e => {if (e.key === 'Enter' || e.key === ' ') {e.preventDefault(); sortBy();}});
       });
+    }
+
+    /* Screen readers: sorting, the range filter, the season switcher and "Show all" redraw the table without moving
+       focus, so a polite status line (kept outside main, so redraws don't remove it) says what changed. */
+    let HOME_ANNOUNCE = null; // {key, msg}: said once the season the visitor switched to is drawn
+    function statusRegion() {
+      let el = document.getElementById('srStatus');
+      if (!el) {el = document.createElement('div'); el.id = 'srStatus'; el.className = 'sr-only'; el.setAttribute('role', 'status'); document.body.appendChild(el);}
+      return el;
+    }
+    function announce(msg) {
+      const el = statusRegion();
+      el.textContent = ''; // cleared first so the same message is read again
+      setTimeout(() => {el.textContent = msg;}, 150);
+    }
+    function sortMessage({key, dir}) {
+      const asc = dir === 'asc';
+      if (key === 'name') return `Sorted by player name, ${asc ? 'A to Z' : 'Z to A'}`;
+      if (key === 'rank') return `Sorted by position, ${asc ? 'leader first' : 'last place first'}`;
+      const label = {move: 'movement', wins: 'wins', podiums: 'podiums', avgPlacement: 'average place', played: 'races', points: 'points'}[key] || 'points';
+      return `Sorted by ${label}, ${asc ? 'lowest' : 'highest'} first`;
+    }
+
+    /* "Data updated 12 min ago" by the table on the home page: when the data robot last ran (data/updated.json).
+       Relative to the visitor's clock, so no time zone is involved; the exact time is in the tooltip. No file, no line. */
+    let dataAgeTimer = null, updatedFetched = 0;
+    function agoText(ms) {
+      const min = Math.floor(ms / 60000);
+      if (min < 1) return 'just now';
+      if (min < 60) return min + ' min ago';
+      const h = Math.floor(min / 60);
+      return h < 48 ? h + ' h ago' : Math.floor(h / 24) + ' days ago';
+    }
+    function showDataAge(live) {
+      const paint = () => {
+        const el = document.getElementById('dataAge');
+        if (!el || !live()) {clearInterval(dataAgeTimer); dataAgeTimer = null; return;}
+        if (!UPDATED_AT) return;
+        const at = new Date(UPDATED_AT);
+        el.innerHTML = `Data updated <time datetime="${at.toISOString()}" title="${escapeHtml(at.toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'}))}">${agoText(Date.now() - UPDATED_AT)}</time>`;
+        el.hidden = false;
+      };
+      paint();
+      if (Date.now() - updatedFetched > 60e3) {updatedFetched = Date.now(); fetchUpdatedAt().then(paint);}
+      clearInterval(dataAgeTimer);
+      dataAgeTimer = setInterval(paint, 60e3);
     }
 
     function exportLeaderboardCSV(board) {

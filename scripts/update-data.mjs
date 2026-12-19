@@ -22,15 +22,17 @@
 // The parts live in scripts/lib/ (config, sheets, events, names, inputs, maps, media, guard, common);
 // this file is the run order, the self-test and the command line. Sheet/event parsing ports speedtas-api-worker.js.
 
-import { readFile, mkdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { OUT, REPORT, get, readJson, retryAfterMs, safeName, writeJson, writeJsonIfChanged } from './lib/common.mjs';
+import { OUT, REPORT, cleanText, get, readJson, retryAfterMs, safeName, writeJson, writeJsonIfChanged } from './lib/common.mjs';
 import { AUTO_IMPORT, EVENT_SETS, MAP_PACKS, MAP_SEARCH, SHEETS } from './lib/config.mjs';
 import { extractHost, extractTitle, migrateEventState, parseEventResults, updateEvents, wantsResults } from './lib/events.mjs';
 import { datasetChanges, expectedEditions, guardDataset, readSchedule, writeReport } from './lib/guard.mjs';
 import { checkDecoder, inputsToScript, saveInputs, tm2020Decoder, validTm2020Script, writeInputsIndex } from './lib/inputs.mjs';
 import { byExpectedAuthor, editionFromMapName, fetchPack, saveThumbs, searchTracks, updateMaps } from './lib/maps.mjs';
-import { relinkVideos, updateAvatars, updateVideos, videoEdition } from './lib/media.mjs';
+import { AVATAR_MAX_BYTES, avatarHash, relinkVideos, saveAvatarFiles, updateAvatars, updateVideos, videoEdition } from './lib/media.mjs';
 import { autoImport, learnAliases, resolveName } from './lib/names.mjs';
 import { GVIZ_CALLBACK, buildDatasetFromGrid, fetchSheet, parseCsvGrid, parseGvizText } from './lib/sheets.mjs';
 
@@ -150,7 +152,14 @@ async function main() {
     const prevAvatars = await readJson(`${OUT}/avatars.json`, {});
     const av = await updateAvatars(prevAvatars);
     const { updatedAt, ...prevComparable } = prevAvatars;
-    const next = { players: av.players, avatars: av.avatars };
+    // The site's own copies (data/avatars/<id>.webp). Trouble here never fails the run: the old files stay.
+    let local = prevAvatars.local || {};
+    try {
+      const files = await saveAvatarFiles(av.avatars, local);
+      local = files.local;
+      console.log(`avatar files: ${Object.keys(local).length} saved, ${files.fetched} downloaded, ${files.failed} failed, ${files.removed} removed`);
+    } catch (err) { REPORT.notes.push(`avatars: picture files not updated (${cleanText(err.message)}); kept the previous ones.`); }
+    const next = { players: av.players, avatars: av.avatars, local };
     // only rewrite the file when something changed, so a run without changes makes no commit
     if (JSON.stringify(prevComparable) !== JSON.stringify(next)) {
       await writeJson(`${OUT}/avatars.json`, { ...next, updatedAt: now });
@@ -301,6 +310,40 @@ async function selftestRobot() {
     assert(tm20.tm20['5'].tas.track === 8 && tm20.tm20['5'].authors[0] === 'kristiano55', 'maps: TM2020 author filter');
     assert(byExpectedAuthor(['Kristian55'], ['kristian55']) && !byExpectedAuthor(['x'], ['kristian55']) && byExpectedAuthor([], null), 'author match');
     globalThis.fetch = realFetch;
+
+    // Avatar files: downloaded when the hash changed or the file is missing; a failure keeps the old copy; >200 KB
+    // skipped; files of players without a picture deleted.
+    assert(avatarHash('https://cdn.discordapp.com/avatars/123456789012345678/a_0123abcd0123abcd.gif?size=128') === 'a_0123abcd0123abcd' && avatarHash('https://cdn.discordapp.com/embed/avatars/1.png') === null && avatarHash(null) === null, 'avatar hash');
+    const avDir = await mkdtemp(join(tmpdir(), 'speedtas-av-'));
+    try {
+      const av = (id, h) => `https://cdn.discordapp.com/avatars/${id}/${h}.png?size=128`;
+      const webp = (n) => reply(200, { 'content-type': 'image/webp' }, Buffer.alloc(n, 7));
+      await writeFile(join(avDir, '111111111111111111.webp'), 'old1');
+      await writeFile(join(avDir, '222222222222222222.webp'), 'old2');
+      await writeFile(join(avDir, '333333333333333333.webp'), 'old3');
+      await writeFile(join(avDir, '444444444444444444.webp'), 'gone');
+      const asked = [];
+      globalThis.fetch = async (url) => {
+        asked.push(url);
+        if (/\/222222222222222222\//.test(url)) return reply(500);
+        if (/\/666666666666666666\//.test(url)) return webp(AVATAR_MAX_BYTES + 1);
+        return webp(100);
+      };
+      REPORT.notes = [];
+      const files = await saveAvatarFiles({
+        '111111111111111111': av('111111111111111111', 'aaaaaaaa'), // unchanged: not downloaded
+        '222222222222222222': av('222222222222222222', 'bbbbbbb2'), // changed, download fails: old copy kept
+        '333333333333333333': 'https://cdn.discordapp.com/embed/avatars/0.png', // default picture now: file deleted
+        '555555555555555555': av('555555555555555555', 'cccccccc'), // new player
+        '666666666666666666': av('666666666666666666', 'dddddddd'), // too big
+      }, { '111111111111111111': 'aaaaaaaa', '222222222222222222': 'bbbbbbb1', '333333333333333333': 'eeeeeeee', '444444444444444444': 'ffffffff' }, { dir: avDir });
+      const left = (await readdir(avDir)).sort().join();
+      assert(JSON.stringify(files.local) === JSON.stringify({ '111111111111111111': 'aaaaaaaa', '222222222222222222': 'bbbbbbb1', '555555555555555555': 'cccccccc' }), 'avatar files: local map');
+      assert(left === '111111111111111111.webp,222222222222222222.webp,555555555555555555.webp', 'avatar files: on disk ' + left);
+      assert(await readFile(join(avDir, '222222222222222222.webp'), 'utf8') === 'old2' && (await readFile(join(avDir, '555555555555555555.webp'))).length === 100, 'avatar files: contents');
+      assert(asked.length === 3 && asked.every((u) => /\.webp\?size=128$/.test(u)), 'avatar files: only changed pictures fetched, as 128 px webp');
+      assert(files.failed === 2 && files.removed === 2 && REPORT.notes.some((n) => /2 picture\(s\) not downloaded.*222222222222222222 \(HTTP 500/.test(n)), 'avatar files: report note');
+    } finally { globalThis.fetch = realFetch; await rm(avDir, { recursive: true, force: true }); }
 
     // TM2020 decoder: recorded on first sight, not run when it changes unless trusted.
     const first = checkDecoder('export { a as decodeTm2020Inputs }', null);

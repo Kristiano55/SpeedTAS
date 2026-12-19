@@ -94,7 +94,7 @@
    "id": "avatars",
    "parent": "loading",
    "title": "Avatars",
-   "what": "Discord profile pictures: from the saved file, then the Worker in batches with retries, cached in the browser. Visitors can also set a custom picture.",
+   "what": "Discord profile pictures: the site's own copy (data/avatars/<id>.webp) first with Discord as fallback, from the saved file, then the Worker in batches with retries, cached in the browser. Visitors can also set a custom picture.",
    "where": [
     {
      "path": "assets/js/04-season-data.js",
@@ -437,7 +437,7 @@
    "id": "p-media",
    "parent": "pipeline",
    "title": "Avatars & videos",
-   "what": "Discord pictures via the Worker (sorted so the file only changes when a picture does) and YouTube uploads linked to editions by title.",
+   "what": "Discord pictures via the Worker (sorted so the file only changes when a picture does), the site's own 128 px copies in data/avatars/ (downloaded when a picture changes), and YouTube uploads linked to editions by title.",
    "where": [
     [
      "scripts/lib/media.mjs"
@@ -617,6 +617,8 @@
   "searchTracks": "finds maps on TMX by name",
   "saveThumbs": "downloads map pictures",
   "updateAvatars": "Discord pictures via the Worker",
+  "saveAvatarFiles": "the site's own copies of the pictures",
+  "avatarSources": "own copy, Discord or custom photo, with fallback",
   "updateVideos": "YouTube uploads per edition",
   "selftest": "offline parser tests",
   "fetchSheet": "reads one Google Sheet",

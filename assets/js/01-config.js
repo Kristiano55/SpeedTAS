@@ -148,7 +148,7 @@
     let leaderboardFilter = 'all'; // all | 10 | 25
     const BOARD_PREVIEW = 20; // rows shown before "Show all" on long standings tables
     let boardExpanded = false;
-    let DISCORD_IDS = {}, DISCORD_AVATARS = {};
+    let DISCORD_IDS = {}, DISCORD_AVATARS = {}, LOCAL_AVATARS = {}; // LOCAL_AVATARS: {discordId: hash} of data/avatars/<id>.webp
     /* Render counter (see renderRoute). newRender() starts a page; the check it returns says whether that page is
        still the one on screen. FOCUS_HEADING: move focus to the new page's h1 once it is drawn (12-boot.js). */
     let RENDER_ID = 0, FOCUS_HEADING = false;

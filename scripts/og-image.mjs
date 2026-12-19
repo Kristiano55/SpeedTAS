@@ -7,11 +7,9 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { SITE } from './lib/config.mjs';
 
 const OUT = 'data/og';
-// The site's own address, from the repo the Action runs in (SpeedTAS = live site, SpeedTAS-Testing = test copy).
-const [OWNER, REPO] = (process.env.GITHUB_REPOSITORY || 'Kristiano55/SpeedTAS').split('/');
-const SITE = `https://${OWNER.toLowerCase()}.github.io/${REPO}/`;
 const SEASONS = {
   s3: { label: 'Season 3', bestOf: 9, editions: 12, accent: '#b388ff' },
   s2: { label: 'Season 2', bestOf: null, editions: null, accent: '#e9fb59' },

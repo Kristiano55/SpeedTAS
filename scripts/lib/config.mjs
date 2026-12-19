@@ -1,6 +1,13 @@
 // scripts/lib/config.mjs — Every source and limit in one place: sheet ids, TAS Exchange event sets and scan limits, TMX map packs, map search, auto-import.
 // Part of scripts/update-data.mjs (see the top of that file for what a run does).
 
+/* The site's public address: link previews (share/ pages, og tags), the canonical tag and sitemap.xml use it.
+   LIVE_ADDRESS is the live site's own address (Cloudflare Pages); empty means it's still the github.io one.
+   Any other copy of the repo (SpeedTAS-Testing) always uses its own github.io address. */
+const LIVE_ADDRESS = '';
+const [OWNER, REPO] = (process.env.GITHUB_REPOSITORY || 'Kristiano55/SpeedTAS').split('/');
+export const SITE = (REPO === 'SpeedTAS' && LIVE_ADDRESS) || `https://${OWNER.toLowerCase()}.github.io/${REPO}/`;
+
 export const SHEETS = {
   // Current season. The sheet must be shared as "Anyone with the link can view".
   s3: { kind: 'gviz', id: '1Ylmj87seG1TF7ZRlnx8puwTFt39tAKdPF0JEpfhcTOc', sheet: 'Editions' },

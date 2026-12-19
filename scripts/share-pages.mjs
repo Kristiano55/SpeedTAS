@@ -13,9 +13,8 @@ import { readFile, writeFile, mkdir, rm, readdir } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { chromium } from 'playwright';
+import { SITE } from './lib/config.mjs';
 
-const [OWNER, REPO] = (process.env.GITHUB_REPOSITORY || 'Kristiano55/SpeedTAS').split('/');
-const SITE = `https://${OWNER.toLowerCase()}.github.io/${REPO}/`;
 const DESIGN = 1; // bump to redraw every picture after changing the card design below
 const ALL = process.argv.includes('--all');
 const ROOT = process.cwd();

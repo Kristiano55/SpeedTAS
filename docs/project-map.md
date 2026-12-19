@@ -419,7 +419,7 @@ Used by: GitHub Actions
 
 config.mjs lists every source and limit (sheets, TAS Exchange event sets, TMX packs, map search, auto-import); sheets.mjs reads the Google Sheets like the Worker does; common.mjs has the shared HTTP and file helpers and the run report.
 
-- `scripts/lib/config.mjs` lines 1–66
+- `scripts/lib/config.mjs` lines 1–73
 - `scripts/lib/sheets.mjs` lines 1–73:
   - `buildDatasetFromGrid` 5
   - `parseCsvGrid` 30
@@ -526,25 +526,25 @@ Pictures and pages Discord shows when a link is shared: the site's top-10 image 
 
 Good to know: share-pages.mjs opens the site in headless Chromium and draws each card with the site's own code. Bump DESIGN to redraw all.
 
-- `scripts/og-image.mjs` lines 1–158:
-  - `countbackPlaces` 26
-  - `standings` 34
-  - `svgFor` 58
-  - `pickSeason` 100
-  - `descriptionFor` 112
-  - `applyMeta` 121
-  - `updateIndex` 133
-  - `main` 141 — one full data run
-- `scripts/share-pages.mjs` lines 1–311:
-  - `gather` 62 — collects standings from the site
-  - `shoot` 92 — screenshots one card
-  - `playerCard` 128
-  - `editionCard` 143
-  - `seasonCard` 161
-  - `fill` 176
-  - `sharePage` 187 — share page HTML
-  - `emit` 229 — writes one share page
-  - `prune` 293 — removes pages that no longer exist
+- `scripts/og-image.mjs` lines 1–156:
+  - `countbackPlaces` 24
+  - `standings` 32
+  - `svgFor` 56
+  - `pickSeason` 98
+  - `descriptionFor` 110
+  - `applyMeta` 119
+  - `updateIndex` 131
+  - `main` 139 — one full data run
+- `scripts/share-pages.mjs` lines 1–310:
+  - `gather` 61 — collects standings from the site
+  - `shoot` 91 — screenshots one card
+  - `playerCard` 127
+  - `editionCard` 142
+  - `seasonCard` 160
+  - `fill` 175
+  - `sharePage` 186 — share page HTML
+  - `emit` 228 — writes one share page
+  - `prune` 292 — removes pages that no longer exist
 
 Uses: Stats engine, Data files
 Used by: Sharing, GitHub Actions

@@ -60,22 +60,24 @@
           const entries = Object.entries(ed.results).sort((a, b) => a[1] - b[1]);
           if (!entries.length) return;
           /* Margins use the times of the actual P1, P2 and P3, so a missing time never makes a gap look bigger. */
-          const byName = timesList[i][String(ed.edition)] || {}, at = place => {const e = entries[place - 1], t = e && byName[e[0]]; return t && t.secs != null ? t.secs : null;};
+          const byName = timesList[i][String(ed.edition)] || {}, at = nth => {const e = entries[nth - 1], t = e && byName[e[0]]; return t && t.secs != null ? t.secs : null;};
           const t1 = at(1), t2 = at(2), t3 = at(3);
-          races.push({key, edition: ed.edition, winner: entries[0][0], runnerUp: entries[1] && entries[1][0], field: entries.length,
-            margin: t1 != null && t2 != null && t2 >= t1 ? t2 - t1 : null, podiumSpread: t1 != null && t2 != null && t3 != null && t3 >= t1 ? t3 - t1 : null});
+          /* A shared win has no margin to speak of. */
+          const winners = entries.filter(([, place]) => place === entries[0][1]).map(([n]) => n);
+          races.push({key, edition: ed.edition, winner: entries[0][0], winners, runnerUp: entries[1] && entries[1][0], field: entries.length,
+            margin: winners.length === 1 && t1 != null && t2 != null && t2 >= t1 ? t2 - t1 : null, podiumSpread: t1 != null && t2 != null && t3 != null && t3 >= t1 ? t3 - t1 : null});
         }));
         if (!races.length) return '';
         const multi = seasons.length > 1;
         const where = r => `${multi && SEASON_INFO[r.key] ? SEASON_INFO[r.key].short + ' · ' : ''}Edition ${r.edition}`;
         const best = (list, score) => list.length ? list.reduce((a, r) => score(r) > score(a) ? r : a) : null;
         const card = (label, r, value, unit, note, empty = 'No race times yet') => r
-          ? `<a class="record-card race" href="#/edition/${r.key}/${enc(r.edition)}"><div class="record-label">${escapeHtml(label)}</div><div class="record-value">${escapeHtml(value)}${unit ? `<small>${escapeHtml(unit)}</small>` : ''}</div><div class="record-holder">${avatarHTML(r.winner, 30)} <span>${escapeHtml(r.winner)}</span></div><div class="record-note">${note}</div></a>`
+          ? `<a class="record-card race" href="#/edition/${r.key}/${enc(r.edition)}"><div class="record-label">${escapeHtml(label)}</div><div class="record-value">${escapeHtml(value)}${unit ? `<small>${escapeHtml(unit)}</small>` : ''}</div><div class="record-holder">${avatarHTML(r.winner, 30)} <span>${r.winners.map(escapeHtml).join(' &amp; ')}</span></div><div class="record-note">${note}</div></a>`
           : `<div class="record-card race"><div class="record-label">${escapeHtml(label)}</div><div class="record-value">—</div><div class="record-note">${empty}</div></div>`;
         const timed = races.filter(r => r.margin != null);
         const closest = best(timed, r => -r.margin), widest = best(timed, r => r.margin), biggest = best(races, r => r.field);
         const tightest = best(races.filter(r => r.podiumSpread != null), r => -r.podiumSpread);
-        const winners = new Set(races.map(r => playerKey(r.winner))).size;
+        const winners = new Set(races.flatMap(r => r.winners.map(playerKey))).size;
         const E = escapeHtml;
         return [
           card('Closest win', closest, closest ? '+' + closest.margin.toFixed(2) : '', 's', closest ? `${where(closest)}: ahead of ${E(closest.runnerUp || 'P2')}` : ''),

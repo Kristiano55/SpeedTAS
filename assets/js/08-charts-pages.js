@@ -94,7 +94,7 @@
       if (seasonKey === 'both') {
         /* seasonData = [[key, data], ...]: each season's own championship points, added up */
         const rows = comparisonRows(...seasonData.map(([key, data]) => seasonStats(key === curKey() ? RAW : data)));
-        ranked = rows.map(r => ({name: r.name, points: r.total, played: r.played, wins: r.wins, podiums: r.podiums})).sort((a, b) => b.points - a.points || b.wins - a.wins).map((p, i) => ({...p, rank: i + 1})); label = 'All seasons';
+        ranked = rows.map((r, i) => ({name: r.name, points: r.total, played: r.played, wins: r.wins, podiums: r.podiums, rank: i + 1})); label = 'All seasons';
       } else {ranked = seasonStats(seasonKey === curKey() ? RAW : seasonData); label = labelFor(seasonKey);}
       const linkSeason = seasonKey === 'both' ? 'all' : seasonKey;
       const E = escapeHtml;
@@ -117,8 +117,8 @@
     function profilePlayerFor(data, requested) {
       const computed = computeAll(data), exact = computed.players[requested];
       if (exact) return {player: exact, computed};
-      const key = playerKey(requested);
-      const found = Object.values(computed.players).find(p => playerKey(p.name) === key || oneLetterApart(playerKey(p.name), key));
+      const key = playerKey(requested), all = Object.values(computed.players);
+      const found = all.find(p => playerKey(p.name) === key) || all.find(p => oneLetterApart(playerKey(p.name), key));
       return {player: found, computed};
     }
     function renderPlayerProfileEnhanced(name, seasonKey = viewKey(), seasonData = null) {
@@ -277,18 +277,18 @@
     <div class="history-grid">
       ${editionsDesc.map((ed, i) => {
         const entries = Object.entries(ed.results).sort((a, b) => a[1] - b[1]);
-        const winner = entries.find(e => e[1] === 1);
+        const winners = entries.filter(([, place]) => place === 1).map(([n]) => n); // a tie on the precise time has two
         const others = entries.filter(([, place]) => place === 2 || place === 3);
         const ord = {2: '2nd', 3: '3rd'}, racers = plural(entries.length, 'racer');
         /* The whole card is one link; its name reads the podium out in full (the visible card shows initials on phones). */
-        const label = `Edition ${ed.edition}${i === 0 ? ' (latest)' : ''}: ${winner ? 'won by ' + winner[0] : 'result pending'}${others.length ? ', ' + others.map(([n, place]) => `${ord[place]} ${n}`).join(', ') : ''}. ${racers}.`;
+        const label = `Edition ${ed.edition}${i === 0 ? ' (latest)' : ''}: ${winners.length ? 'won by ' + winners.join(' and ') : 'result pending'}${others.length ? ', ' + others.map(([n, place]) => `${ord[place]} ${n}`).join(', ') : ''}. ${racers}.`;
         const events = hasEvents(seasonKey);
         return `
         <div class="history-item${events ? ' has-event' : ''}">
           <a class="history-link" href="#/edition/${seasonKey}/${enc(ed.edition)}" aria-label="${E(label)}">
             <div class="history-card">
               <div class="history-top"><div class="history-edition"><small>#</small>${E(ed.edition)}</div><span class="history-tag ${i === 0 ? 'live' : ''}">${i === 0 ? `Latest<span class="tag-count"> · ${racers}</span>` : racers}</span></div>
-              <div class="history-winner">${winner ? avatarHTML(winner[0], 36) : ''}<div style="min-width:0"><div class="history-winner-label">Winner</div><div class="history-winner-name">${winner ? E(winner[0]) : 'Result pending'}</div></div></div>
+              <div class="history-winner">${winners.map(n => avatarHTML(n, 36)).join('')}<div style="min-width:0"><div class="history-winner-label">${winners.length > 1 ? 'Shared win' : 'Winner'}</div><div class="history-winner-name">${winners.length ? winners.map(E).join(' &amp; ') : 'Result pending'}</div></div></div>
               <div class="history-foot"><span class="also">${others.map(([n]) => avatarHTML(n, 22)).join('')}${others.length ? `<span class="also-names">${others.map(([n, place]) => `${ord[place]} ${E(n)}`).join(' · ')}</span>` : ''}</span></div>
             </div>
           </a>
@@ -384,22 +384,22 @@
        leaves them out of the points). Display only: the stored data is untouched. */
     function combinedSeasonData(seasons) {
       const list = seasons.filter(([, data]) => data);
-      const preferred = {}, players = [];
-      list.forEach(([, data]) => data.players.forEach(name => {const key = playerKey(name); preferred[key] = name;}));
-      Object.values(preferred).forEach(name => players.push(name));
-      const convert = (data, prefix) => data.editions.map(ed => {
+      /* Who is who comes from comparisonRows, so every all-time page counts the same people in the same order. */
+      const rows = comparisonRows(...list.map(([, data]) => seasonStats(data))), players = rows.map(r => r.name);
+      const shown = list.map((_, i) => Object.fromEntries(rows.filter(r => r.seasons[i]).map(r => [playerKey(r.seasons[i].name), r.name])));
+      const convert = (data, prefix, i) => data.editions.map(ed => {
         const results = {};
-        Object.entries(ed.results).forEach(([name, place]) => {results[preferred[playerKey(name)]] = place;});
+        Object.entries(ed.results).forEach(([name, place]) => {results[shown[i][playerKey(name)]] = place;});
         return {edition: `${prefix} ${ed.edition}`, results};
       });
       const dropped = new Set();
-      list.forEach(([key, data]) => {
+      list.forEach(([key, data], i) => {
         if (!data.bestOf) return;
         Object.values(computeAll(data).players).forEach(p => p.history.forEach(h => {
-          if (h.dropped) dropped.add(`${SEASON_INFO[key].short} · ${h.edition}\u0000${preferred[playerKey(p.name)]}`);
+          if (h.dropped) dropped.add(`${SEASON_INFO[key].short} · ${h.edition}\u0000${shown[i][playerKey(p.name)]}`);
         }));
       });
-      return {players, editions: list.flatMap(([key, data]) => convert(data, `${SEASON_INFO[key].short} ·`)), dropped};
+      return {players, editions: list.flatMap(([key, data], i) => convert(data, `${SEASON_INFO[key].short} ·`, i)), dropped};
     }
 
     function renderVersus(p1name, p2name, seasonKey = viewKey(), suppliedData = null) {

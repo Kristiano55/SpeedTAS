@@ -80,8 +80,12 @@ jobs:
         id: diff
         run: |
           git add -A data index.html 404.html
-          # updated.json changes on every run; only publish when results actually changed
-          if git diff --cached --quiet -- data index.html ':!data/updated.json'; then
+          # updated.json changes on every run, and the robot's own notes (which events it has seen, which replays can't be
+          # read) are nothing to publish by themselves. They go along with the next real change, or on Wednesday; until
+          # then a run simply looks those few pages up again.
+          notes=(':!data/updated.json')
+          [ "${{ github.event.schedule }}" = "37 3 * * 3" ] || notes+=(':!data/events_state.json' ':!data/inputs_missing.json')
+          if git diff --cached --quiet -- data index.html "${notes[@]}"; then
             echo "changed=false" >> "$GITHUB_OUTPUT"; echo "No result changes."
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"; git diff --cached --stat -- data | tail -5

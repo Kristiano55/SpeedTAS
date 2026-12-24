@@ -119,7 +119,7 @@
         const errEl = document.getElementById('manualError');
         try {
           if (!text.trim()) throw new Error('Paste some data first.');
-          RAW = withBestOf(parseDelimitedText(text), CURRENT_TMNF_SEASON);
+          setTmnfData(withBestOf(parseDelimitedText(text), CURRENT_TMNF_SEASON));
           dataSourceStatus = 'manual';
           render(); renderStatusBanner();
         } catch (e) {errEl.textContent = e.message;}
@@ -130,7 +130,7 @@
         const reader = new FileReader();
         reader.onload = () => {
           try {
-            RAW = withBestOf(parseDelimitedText(reader.result), CURRENT_TMNF_SEASON);
+            setTmnfData(withBestOf(parseDelimitedText(reader.result), CURRENT_TMNF_SEASON));
             dataSourceStatus = 'manual';
             render(); renderStatusBanner();
           } catch (err2) {document.getElementById('manualError').textContent = err2.message;}
@@ -141,19 +141,26 @@
     }
 
     /* ============ INIT ============ */
+    let INIT_RUN = 0;
     async function init() {
+      const run = ++INIT_RUN;
+      newRender(); // whatever was still loading doesn't draw any more
       loadShareIndex(); // share links for "Copy link" and the Discord post; no wait, the #/ address is the fallback
       loadAvatarOverridesCache();
       prefillAvatarsFromStore();
-      GAME = 'tmnf'; DATA.tm20 = null; // RAW below is always the TMNF data; TM2020 reloads on demand
+      if (GAME === 'tm20') {RAW = DATA.tmnf; GAME = 'tmnf';} // RAW goes with GAME; the TMNF data below replaces it
+      DATA.tm20 = null; // TM2020 reloads on demand
       resetSourceCaches(); // events, times, maps, videos and inputs are fetched again too
-      if (SEASON_2 && SEASON_2.savedCopy) {SEASON_2 = null; season2Promise = null; HOME_ARCHIVE = null; HOME_ARCHIVE_FAILED = false;} // try live Season 2 again
+      if (SEASON_2 && SEASON_2.savedCopy) {SEASON_2 = null; season2Promise = null; HOME_ARCHIVE = null;} // try live Season 2 again
+      HOME_ARCHIVE_FAILED = false;
       main.innerHTML = loaderHTML('Loading SpeedTAS data...');
       const existingBanner = document.getElementById('statusBanner');
       if (existingBanner) existingBanner.remove();
       try {
         loadSeason2().catch(() => {}); loadSeason1().catch(() => {}); // start right away: the off-season home page shows Season 2 (and Season 1 first-timers); both are needed later anyway
-        RAW = withBestOf(await loadData(), CURRENT_TMNF_SEASON);
+        const data = withBestOf(await loadData(), CURRENT_TMNF_SEASON);
+        if (run !== INIT_RUN) return; // Refresh was pressed again: the newer load draws the page
+        setTmnfData(data);
         dataSourceStatus = 'live';
         render();
         // Progressive enhancement, not blocking: avatarHTML() already has a
@@ -169,10 +176,11 @@
         loadSeason1().catch(err => console.warn('Background Season 1 preload failed (will retry when a page needs it):', err));
         loadSeason2().catch(err => console.warn('Background Season 2 preload failed (will retry when a page needs it):', err));
       } catch (err) {
+        if (run !== INIT_RUN) return;
         console.error(`${SEASON_INFO[CURRENT_TMNF_SEASON].label} results unavailable:`, err);
         try {
           // The built-in snapshot is Season 2 data, so it is never shown as the current season: show an empty season instead.
-          RAW = withBestOf({editions: [], players: []}, CURRENT_TMNF_SEASON);
+          setTmnfData(withBestOf({editions: [], players: []}, CURRENT_TMNF_SEASON));
           dataSourceStatus = 'fallback';
           loadSeason1().catch(() => {}); loadSeason2().catch(() => {});
           render();

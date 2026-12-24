@@ -112,7 +112,7 @@
       entrants.forEach(en => {
         if (en.player && names.includes(en.player)) {if (!out[en.player]) out[en.player] = en; return;} // resolved by the data Action
         const k = playerKey(en.entrant);
-        let name = byKey[k];
+        let name = (en.player && byKey[playerKey(en.player)]) || byKey[k]; // TM2020 pages show merged spellings
         if (!name) {const close = Object.keys(byKey).filter(x => oneLetterApart(x, k)); if (close.length === 1) name = byKey[close[0]];}
         if (name) {if (!out[name]) out[name] = en;} else leftovers.push(en);
       });
@@ -174,19 +174,26 @@
         if (filled && table) table.classList.remove('no-runs');
       });
     }
+    /* Whose time is whose follows the edition's results, as on the edition page, so a run that a host uploaded for someone
+       else counts for that player. Before the results are in, the name the data Action found is used. */
     /* Every known time of a season, per edition and player name as shown on the site: {edition: {name: {time, secs, replay?, eventId?}}}.
        Posted Discord times first; TAS Exchange times (with replays) win, as on the edition page. */
     const SEASON_TIMES = {};
     function seasonTimes(seasonKey) {
-      const key = (GAME === 'tm20' ? 'tm20:' : '') + seasonKey;
+      const key = (GAME === 'tm20' ? 'tm20:' : '') + seasonKey, eventKey = eventKeyFor(seasonKey);
       if (SEASON_TIMES[key]) return SEASON_TIMES[key];
-      return SEASON_TIMES[key] = Promise.all([GAME === 'tmnf' ? postedTimes() : {}, hasEvents(seasonKey) ? repoEvents() : null]).then(([posted, events]) => {
+      return SEASON_TIMES[key] = Promise.all([GAME === 'tmnf' ? postedTimes() : {}, hasEvents(seasonKey) ? repoEvents() : null, Promise.resolve(loadSeasonData(seasonKey)).catch(() => null)]).then(([posted, events, data]) => {
+        const rows = Object.fromEntries(((data && data.editions) || []).map(ed => [String(ed.edition), ed.results]));
         /* TM2020 pages show merged spellings ("Elliot" for the sheet's "eliot"), so the times go under those names. */
         const shown = {};
         if (GAME === 'tm20') ((DATA.tm20 || {}).players || []).forEach(n => {shown[playerKey(n)] = n;});
         const out = {}, put = (ed, raw, en) => {const name = shown[playerKey(raw)] || raw;const secs = parseTimeSeconds(en.time); if (secs == null || !name) return; (out[ed] = out[ed] || {})[name] = {...en, secs};};
         Object.entries((posted || {})[seasonKey] || {}).forEach(([ed, byName]) => Object.entries(byName).forEach(([name, time]) => put(ed, name, {time})));
-        Object.entries(((events || {})[eventKeyFor(seasonKey)]) || {}).forEach(([ed, ev]) => (ev.results || []).forEach(r => {if (r.player) put(ed, r.player, {time: r.time, replay: r.replay, eventId: ev.id});}));
+        Object.entries(((events || {})[eventKey]) || {}).forEach(([ed, ev]) => {
+          const add = (name, r) => put(ed, name, {time: r.time, replay: r.replay, eventId: ev.id});
+          if (rows[ed]) Object.entries(matchEntrantsToPlayers(ev.results || [], Object.keys(rows[ed]), {placements: rows[ed], hosts: EVENT_HOSTS[eventKey]})).forEach(([name, r]) => add(name, r));
+          else (ev.results || []).forEach(r => {if (r.player) add(r.player, r);});
+        });
         return out;
       }).catch(() => ({}));
     }

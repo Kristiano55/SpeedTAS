@@ -42,14 +42,13 @@
       }
       const latestEdition = D.editions[D.editions.length - 1];
       const latestEntries = latestEdition ? Object.entries(latestEdition.results).sort((a, b) => a[1] - b[1]) : [];
-      const latestWinner = latestEntries.find(([, place]) => place === 1)?.[0] || '—';
       const latestPodium = latestEntries.filter(([, place]) => place <= 3);
       const beforeLatest = new Set(D.editions.slice(0, -1).flatMap(ed => Object.keys(ed.results)));
       /* First-timers = never raced SpeedTAS before, earlier seasons included (TMNF), not just new to this season. */
       const earlierSeasons = GAME === 'tmnf' ? (homeKey === 's3' ? [SEASON_2, SEASON_1] : homeKey === 's2' ? [SEASON_1] : []) : [];
       const earlierKeys = new Set(earlierSeasons.filter(Boolean).flatMap(d => d.editions.flatMap(ed => Object.keys(ed.results))).map(playerKey));
       const debutants = latestEntries.filter(([name]) => !beforeLatest.has(name) && !earlierKeys.has(playerKey(name))).map(([name]) => name);
-      const archivesPending = earlierSeasons.some(d => !d); // older seasons still loading: redraw once they're in
+      const archivesMissing = earlierSeasons.filter(d => !d).length; // older seasons still loading: redraw once more are in
       /* Season complete (all editions run): final wording instead of "leader". */
       const infoNow = GAME === 'tmnf' ? SEASON_INFO[CURRENT_TMNF_SEASON] : null;
       const seasonDone = !archive && !!(infoNow && infoNow.editions && D.editions.length >= infoNow.editions);
@@ -69,7 +68,6 @@
       const collapse = !boardExpanded && sorted.length > BOARD_PREVIEW + 5;
 
       const E = escapeHtml;
-      const restPodium = latestPodium.filter(([, place]) => place > 1);
       const boardTop = board.length ? Math.max(...board.map(p => p.points)) : 0;
       const runnerUp = ranked[1];
       const gameName = GAME === 'tm20' ? 'Trackmania 2020' : 'Trackmania Nations Forever';
@@ -227,7 +225,11 @@
       if (HOME_ANNOUNCE && HOME_ANNOUNCE.key === homeKey) announce(HOME_ANNOUNCE.msg);
       HOME_ANNOUNCE = null;
       if (!HOME_PAGE) showDataAge(live);
-      if (archivesPending) Promise.all([loadSeason1(), loadSeason2()]).catch(() => {}).then(() => {if (live()) renderHome(HOME_PAGE);});
+      /* Only when a season really arrived: one that can't be loaded must not redraw the page over and over. */
+      if (archivesMissing) Promise.allSettled([loadSeason1(), loadSeason2()]).then(() => {
+        const missing = (homeKey === 's3' ? [SEASON_2, SEASON_1] : [SEASON_1]).filter(d => !d).length;
+        if (missing < archivesMissing && live()) renderHome(HOME_PAGE);
+      });
       renderProgressChart(players, editionOrder, ranked);
       if (latestEdition) fillLatestMap(homeKey, latestEdition, sk);
     }

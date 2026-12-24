@@ -43,6 +43,9 @@ Kristiano55/SpeedTAS-Testing is the old test copy, push to both until Kristiano 
   Wednesday). Problems and things to check (ties, unknown names, held-back editions) open a GitHub issue
   labelled `data-update`; the next clean run closes it.
 
+- TAS Exchange event pages have no results table (since late 2026): the runs sit in the page's start script as a JavaScript
+  literal (`event:{...},replays:[...]`, times in ms). `readEventPage` in `scripts/lib/events.mjs` parses it without running it,
+  and nothing is taken before `end_time`. A page it can't read opens an issue. The Worker's `/event-results` still looks for the table.
 - The robot never scores a run under a host's name (`EVENT_HOSTS`): Kristiano uploads for others and sometimes competes,
   so that edition waits for the sheet.
 - Hosting files: `_headers` (cache + Content-Security-Policy; a new external origin must be added there or the site

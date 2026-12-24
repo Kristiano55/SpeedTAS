@@ -22,7 +22,7 @@
     function canonicalizeDataset(d) {
       const known = {};
       const addKnown = list => (list || []).forEach(n => {const k = playerKey(n); if (!known[k]) known[k] = n;});
-      const tmnf = GAME === 'tmnf' ? RAW : DATA.tmnf;
+      const tmnf = tmnfData();
       if (tmnf) addKnown(tmnf.players);
       if (typeof SEASON_2 !== 'undefined' && SEASON_2) addKnown(SEASON_2.players);
       if (typeof SEASON_1 !== 'undefined' && SEASON_1) addKnown(SEASON_1.players);
@@ -57,18 +57,32 @@
       return true;
     }
     function seasonStats(data) {return computeAll(data).ranked;}
-    function rankMap(ranked, knownKeys = []) {const map = {}; ranked.forEach((p, i) => {let key = playerKey(p.name); if (!knownKeys.includes(key)) {const close = knownKeys.find(k => oneLetterApart(k, key)); if (close) key = close;} map[key] = {...p, rank: i + 1};}); return map;}
+    function rankMap(ranked, knownKeys = []) {
+      const map = {}, own = new Set(ranked.map(p => playerKey(p.name)));
+      ranked.forEach((p, i) => {
+        let key = playerKey(p.name);
+        if (!knownKeys.includes(key)) { // an earlier spelling that this season also has is someone else
+          const close = knownKeys.find(k => oneLetterApart(k, key) && !own.has(k));
+          if (close && !map[close]) key = close;
+        }
+        map[key] = {...p, rank: i + 1};
+      });
+      return map;
+    }
     /* One row per player across several seasons' standings (oldest first). A one-letter rename in a later
-       season is matched to the earlier spelling; the newest spelling is shown. */
+       season is matched to the earlier spelling; the newest spelling is shown. This is the all-time order everywhere
+       (directory, profiles, and through combinedSeasonData records, rivalries and Head2Head): points, then countback
+       over the results that count, like a season table. */
     function comparisonRows(...rankedLists) {
       const maps = []; let known = [];
       rankedLists.forEach(ranked => {const m = rankMap(ranked, known); maps.push(m); known = [...new Set([...known, ...Object.keys(m)])];});
       const sum = (xs, f) => xs.reduce((a, x) => a + (x ? x[f] : 0), 0);
+      const counted = r => r.seasons.flatMap(x => x ? x.history.filter(h => !h.dropped).map(h => h.placement) : []);
       return known.map(k => {
         const xs = maps.map(m => m[k]), latest = [...xs].reverse().find(Boolean);
         return {
           key: k, name: latest.name, seasons: xs, s1: xs[0], s2: xs[1], delta: xs[0] && xs[1] ? xs[0].rank - xs[1].rank : null,
           total: sum(xs, 'points'), played: sum(xs, 'played'), wins: sum(xs, 'wins'), podiums: sum(xs, 'podiums')
         };
-      }).sort((x, y) => y.total - x.total || y.played - x.played);
+      }).sort((x, y) => y.total - x.total || countback(counted(x), counted(y)));
     }

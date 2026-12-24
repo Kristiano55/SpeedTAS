@@ -19,14 +19,15 @@
       const attrs = `class="fc ${cls}" title="${escapeHtml(title)}"`, text = place + (dropped ? '<span class="sr-only"> (dropped)</span>' : '');
       return href ? `<a ${attrs} href="${href}">${text}</a>` : `<span ${attrs}>${text}</span>`;
     }
-    /* Classic 2-1-3 podium. entries = [[name, place], ...]; linkPrefix is the profile route prefix. */
+    /* Classic 2-1-3 podium. Players on the same place share its step; a place left empty by a tie says so. entries = [[name, place], ...]; linkPrefix is the profile route prefix. */
     function podiumHTML(entries, linkPrefix = '#/player/') {
       return `<ol class="podium">${[1, 2, 3].map(place => {
-        const finisher = entries.find(([, p]) => p === place);
-        const who = finisher
-          ? `<a class="pod-who" href="${linkPrefix}${enc(finisher[0])}">${avatarHTML(finisher[0], place === 1 ? 72 : 54)}<span class="pod-name">${escapeHtml(finisher[0])}</span><span class="pod-pts">+${pointsFor(place)} pts</span></a>`
-          : `<div class="pod-who"><span class="pod-name">No result</span></div>`;
-        return `<li class="pod p${place} ${finisher ? '' : 'empty'}"><span class="sr-only">Place ${place}:</span>${who}<div class="pod-block" aria-hidden="true">${place}</div></li>`;
+        const on = entries.filter(([, p]) => p === place), shared = on.length > 1, size = shared ? 44 : place === 1 ? 72 : 54;
+        const tieAbove = [1, 2].find(p => p < place && p + entries.filter(([, x]) => x === p).length > place);
+        const who = on.length
+          ? on.map(([name]) => `<a class="pod-who" href="${linkPrefix}${enc(name)}">${avatarHTML(name, size)}<span class="pod-name">${escapeHtml(name)}</span><span class="pod-pts">+${pointsFor(place)} pts</span></a>`).join('')
+          : `<div class="pod-who"><span class="pod-name">${tieAbove ? `Tie for P${tieAbove}` : 'No result'}</span></div>`;
+        return `<li class="pod p${place}${on.length ? '' : ' empty'}${shared ? ' shared' : ''}"><span class="sr-only">Place ${place}${shared ? ', shared' : ''}:</span>${who}<div class="pod-block" aria-hidden="true">${place}</div></li>`;
       }).join('')}</ol>`;
     }
 

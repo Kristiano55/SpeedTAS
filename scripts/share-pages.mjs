@@ -81,7 +81,7 @@ async function gather(game) {
           const order = Object.entries(e.results).sort((a, b) => a[1] - b[1]);
           const t = times[String(e.edition)] || {}, secs = (n) => (t[n] && t[n].secs != null ? t[n].secs : null);
           const map = (maps[mapKeyFor(key)] || {})[e.edition];
-          return { edition: String(e.edition), field: order.length, podium: order.slice(0, 3).map(([name, place]) => ({ name, place, secs: secs(name) })),
+          return { edition: String(e.edition), field: order.length, podium: order.filter(([, place]) => place <= 3).map(([name, place]) => ({ name, place, secs: secs(name) })),
             map: map ? { name: map.name, authors: map.authors || [], thumb: mapThumb(map) } : null };
         }),
       });
@@ -148,7 +148,8 @@ function playerCard(p, s, total, theme) {
 }
 function editionCard(e, s, theme) {
   const t1 = e.podium[0] && e.podium[0].secs;
-  const row = (r) => `<div style="display:flex;align-items:center;gap:22px;padding:10px 0">
+  const pad = e.podium.length > 3 ? 1 : 10; // a tie can put four or more on the podium
+  const row = (r) => `<div style="display:flex;align-items:center;gap:22px;padding:${pad}px 0">
       <div style="width:54px;font-family:var(--font-display);font-size:50px;font-weight:800;font-style:italic;color:${medal[r.place]}">${r.place}</div>
       __AV_${esc(r.name)}__
       <div style="flex:1;font-family:var(--font-display);font-size:46px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.name)}</div>
@@ -282,7 +283,7 @@ for (const game of ['tmnf', 'tm20']) {
     }
     for (const e of s.eds) {
       const w = e.podium[0], t1 = w && w.secs;
-      const podium = e.podium.map((r, i) => `${PLACE_WORDS[i]} ${r.name}${r.secs == null ? '' : i === 0 || t1 == null ? ` ${r.secs.toFixed(2)}` : ` +${(r.secs - t1).toFixed(2)}`}`).join(' · ');
+      const podium = e.podium.map((r) => `${PLACE_WORDS[r.place - 1]} ${r.name}${r.secs == null ? '' : r.place === 1 || t1 == null ? ` ${r.secs.toFixed(2)}` : ` +${(r.secs - t1).toFixed(2)}`}`).join(' · ');
       await emit(`${prefix}/e/${s.key}/${encodeURIComponent(e.edition)}`, {
         target: `${SITE}${hashGame}/edition/${s.key}/${encodeURIComponent(e.edition)}`,
         title: `${s.label} · Edition ${e.edition} · SpeedTAS`,

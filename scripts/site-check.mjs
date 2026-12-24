@@ -258,6 +258,21 @@ try {
   check(await d.evaluate(() => document.getElementById('selA').value === 'Rio' && document.getElementById('selB').value === 'Sneak' && location.hash === '#/versus/s2/Rio/Sneak'), 'Head2Head: picking the other side\'s player swaps the two');
   await go(d, '#/versus/s2/Sneak/Sneak', 2000);
   check(await d.evaluate(() => document.getElementById('selA').value === 'Sneak' && document.getElementById('selB').value !== 'Sneak'), 'Head2Head never compares a player with themselves');
+  /* ---------- fixes from the 24 Dec 2026 review ---------- */
+  for (const [ed, place, both, gap] of [[23, 1, ['Skycrafter', 'Vogtek'], 2], [54, 3, ['happytas', 'Magnus'], 0]]) {
+    await go(d, `#/edition/s1/${ed}`, 1500);
+    check(await d.evaluate(([place, both, gap]) => both.every((n) => document.querySelector(`.pod.p${place}`).textContent.includes(n)) && (!gap || /Tie for P/.test(document.querySelector(`.pod.p${gap}`).textContent)), [place, both, gap]), `Season 1 #${ed}: both players tied for P${place} are on the podium`);
+  }
+  await go(d, '#/history/s1', 1500);
+  check(await d.evaluate(() => [...document.querySelectorAll('.history-link')].some((l) => /^Edition 23: won by (Skycrafter and Vogtek|Vogtek and Skycrafter)/.test(l.getAttribute('aria-label')))), 'history card names both winners of a shared win');
+  await go(d, '#/players/both', 1500);
+  check(await d.evaluate(async () => {
+    const dir = [...document.querySelectorAll('.player-card-link .pname')].map((x) => x.textContent), all = await loadAllTmnfSeasons();
+    const rows = comparisonRows(...all.map(([, x]) => seasonStats(x))), comb = computeAll(combinedSeasonData(all)).ranked;
+    return dir.length > 80 && dir.join() === rows.map((r) => r.name).join() && dir.join() === comb.map((p) => p.name).join() && rows.every((r, i) => r.total === comb[i].points && r.wins === comb[i].wins && r.played === comb[i].played);
+  }), 'all-time order, points, wins and races are the same in the directory, profiles, records and Head2Head');
+  await go(d, '#/player/s2/Magnus', 2000);
+  check(await d.evaluate(() => /17\.58/.test((document.querySelector('tr[data-ted="22"] .t-time') || {}).textContent || '')), "a run the host uploaded counts for its player on the profile (Magnus, Season 2 #22)");
   /* ---------- fixes from the 22 Dec 2026 review ---------- */
   await go(d, '#/edition/1', 2000);
   check(!/not found/i.test(await d.evaluate(() => main.textContent)), 'an edition link without a season opens');
@@ -404,6 +419,22 @@ try {
   await go(s, '#/', 2500);
   check(await s.evaluate(() => { const el = document.getElementById('dataAge'); return !!el && el.hidden; }), 'no "Data last changed" line without updated.json');
   check(!s.errors.length, `no script errors with slow and missing files${s.errors.length ? ': ' + s.errors.join(' | ') : ''}`);
+
+  /* ---------- clicks before the first load is done; an old season that can't be loaded ---------- */
+  console.log('Slow current season, Season 1 unavailable');
+  const [e, f, r] = await Promise.all([newPage({ width: 1440, height: 900 }, { slow: /\/data\/s3\.json/ }), newPage({ width: 1440, height: 900 }, { slow: /\/data\/s3\.json/ }), newPage({ width: 1440, height: 900 }, { missing: /\/data\/s1\.json/ })]);
+  await r.addInitScript(() => { delete window.DecompressionStream; }); // no saved copy either
+  await Promise.all([e, f, r].map((p) => p.goto(BASE)));
+  await e.waitForTimeout(300);
+  await Promise.all([go(e, '#/tm20', 6000), go(f, '#/players/s2', 6000), r.waitForTimeout(3000)]);
+  check(/TM2020/i.test(await h1(e)) && (await e.evaluate(() => RAW.editions.length > 0)), `TM2020 opened during the first load shows its standings ("${(await h1(e)).trim()}")`);
+  await go(e, '#/history/s2', 1500);
+  check(/history/i.test(await h1(e)) && (await e.evaluate(() => document.querySelectorAll('.history-item').length > 40 && RAW === DATA.tmnf)), 'and TMNF works after that');
+  check(/directory/i.test(await h1(f)), 'a page clicked during the first load opens when the data is in');
+  await go(e, '#/tm20', 1500); await e.click('#refreshBtn'); await e.waitForTimeout(200); await go(e, '#/history/s3', 700);
+  check(await e.evaluate(() => GAME === 'tmnf' && RAW === DATA.tmnf && RAW !== DATA.tm20 && !/Thoman · 3rd QQ/.test(document.getElementById('app').textContent)), 'Refresh on TM2020, then TMNF: no TM2020 results under Season 3');
+  check(await r.evaluate(() => new Promise((done) => { let n = 0; new MutationObserver(() => n++).observe(document.getElementById('app'), { childList: true }); setTimeout(() => done(n < 3 && !!document.querySelector('h1')), 1000); })), 'the home page stays put when Season 1 cannot be loaded');
+  check(![e, f, r].some((p) => p.errors.length), `no script errors in those cases${[e, f, r].map((p) => p.errors.join(' | ')).join(' ')}`);
 
   /* ---------- chart library missing ---------- */
   console.log('Without Chart.js');

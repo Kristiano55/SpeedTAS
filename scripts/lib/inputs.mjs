@@ -73,7 +73,7 @@ catch (e) { process.stdout.write(JSON.stringify({ error: String(e && e.message |
       p.stderr.on('data', (c) => { err += c; });
       p.on('close', () => {
         clearTimeout(timer);
-        try { const r = JSON.parse(out); r.error ? reject(new Error(r.error)) : resolve(r); }
+        try { const r = JSON.parse(out); r.error ? reject(Object.assign(new Error(r.error), { replay: true })) : resolve(r); }
         catch { reject(new Error(`decoder failed: ${(err || out).trim().split('\n').filter((l) => /Error|denied|ERR_/.test(l)).slice(0, 2).join(' / ') || (err || out).trim().slice(-200)}`)); }
       });
       p.stdin.on('error', () => {}); // the decoder exiting early shows up as its own error in 'close'
@@ -97,30 +97,39 @@ export function tm2020ScriptProblem(text) {
   return bad ? `unexpected line "${bad.slice(0, 60)}"` : null;
 }
 
-export async function saveTm2020Inputs(evs, budget) {
+/* A replay that isn't there (404) or that the decoder can't read is noted in `missing` (key "tm20-<id>", because the two
+   games number replays separately) and left alone for a month. A network error or a crashed decoder is not the replay's fault. */
+export async function saveTm2020Inputs(evs, budget, { missing = {}, monthAgo = '', getDecoder = tm2020Decoder } = {}) {
   await mkdir(`${OUT}/inputs/tm20`, { recursive: true });
-  let fetched = 0, failed = 0, pending = 0, decoder = null;
+  let fetched = 0, failed = 0, pending = 0, unavailable = 0, decoder = null;
   const runs = Object.values(evs).flatMap((ev) => (ev.results || []).filter((r) => r.replay).map((r) => ({ event: ev.id, replay: r.replay })));
   for (const { event, replay } of runs.sort((a, b) => b.replay - a.replay)) {
     const file = `${OUT}/inputs/tm20/${replay}.txt`;
     if (await readFile(file).then(() => true, () => false)) continue;
+    const key = `tm20-${replay}`;
+    if (missing[key] && missing[key] > monthAgo) { unavailable++; continue; }
     if (fetched + failed >= budget) { pending++; continue; }
+    let itsOwnFault = false;
     try {
-      decoder = decoder || await tm2020Decoder();
+      decoder = decoder || await getDecoder();
       if (INPUT_PAUSE_MS) await sleep(INPUT_PAUSE_MS);
       const res = await get(`https://tmtas.exchange/events/${event}/replays/${replay}/download`);
+      itsOwnFault = res.status === 404;
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const { text } = await decoder(await res.arrayBuffer());
+      const { text } = await decoder(await res.arrayBuffer()).catch((err) => { itsOwnFault = !!err.replay; throw err; });
       const problem = tm2020ScriptProblem(text);
+      itsOwnFault = !!problem;
       if (problem) throw new Error(`decoded inputs not usable: ${problem}`);
       await writeFile(file, text.trim() + '\n');
+      delete missing[key];
       fetched++;
     } catch (err) {
+      if (itsOwnFault) missing[key] = new Date().toISOString().slice(0, 10);
       failed++; console.warn(`tm20 inputs ${replay}: ${err.message}`);
       if (/decoder not found|decoder changed/.test(err.message)) { pending += runs.length; break; }
     }
   }
-  return { fetched, failed, pending };
+  return { fetched, failed, pending, unavailable };
 }
 
 export async function saveInputs(events) {
@@ -157,8 +166,9 @@ export async function saveInputs(events) {
       fetched++;
     } catch (err) { failed++; console.warn(`inputs ${id}: ${err.message}`); }
   }
+  if (process.argv.includes('--trust-decoder')) for (const k of Object.keys(missing)) if (k.startsWith('tm20-')) delete missing[k]; // a new decoder may read them
+  const tm20 = events.tm20 ? await saveTm2020Inputs(events.tm20, Math.max(0, INPUT_FETCHES - fetched - failed), { missing, monthAgo }) : { fetched: 0, failed: 0, pending: 0, unavailable: 0 };
   await writeJson(`${OUT}/inputs_missing.json`, missing);
-  const tm20 = events.tm20 ? await saveTm2020Inputs(events.tm20, Math.max(0, INPUT_FETCHES - fetched - failed)) : { fetched: 0, failed: 0, pending: 0 };
   return { fetched, failed, pending, unavailable, removed, tm20 };
 }
 

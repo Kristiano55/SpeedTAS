@@ -556,6 +556,20 @@ async function loadPlayers(c){
   }
 }
 
+/** The event as the data robot saved it (data/events.json next to this page): {id, title, results}. null when this page
+ *  is opened outside the site or the robot doesn't have the results yet. */
+async function savedEvent(editionNum, eventId){
+  try {
+    const data = await fetchJson('data/events.json', 'data/events.json');
+    const sets = GAME==='tm20' ? ['tm20'] : ['s3'];
+    for(const set of sets){
+      const ev = (data[set]||{})[String(editionNum)];
+      if(ev && ev.id && (!eventId || ev.id===eventId) && (ev.results||[]).length) return ev;
+    }
+  } catch(err){ console.warn('[SpeedTAS] data/events.json not available', err); }
+  return null;
+}
+
 /** Finds the tmtas.exchange event for this edition: manual ID > pinned ID > /events-index scan
  *  (same index the dashboard uses) > /find-event search. */
 async function findEvent(c, editionNum, onProgress){
@@ -563,6 +577,8 @@ async function findEvent(c, editionNum, onProgress){
   if(manual) return {id:manual, title:''};
   const pinned = EVENT_ID_OVERRIDES[GAME][String(editionNum)];
   if(pinned) return {id:pinned, title:''};
+  const saved = await savedEvent(editionNum);
+  if(saved) return saved;
 
   const [from,to] = EVENT_ID_RANGE[GAME];
   try {
@@ -690,7 +706,8 @@ async function generate(){
     const eventLink = `https://tmtas.exchange/events/${ev.id}`;
 
     setStatus(`Found ${ev.title ? `"${ev.title}"` : 'the event'} (event ${ev.id}) — loading times...`);
-    const res = await retryAsync(()=>fetchJson(`${c.workerBase}/event-results?id=${encodeURIComponent(ev.id)}`, '/event-results'));
+    const res = (ev.results||[]).length ? ev : await savedEvent(editionNum, ev.id)
+      || await retryAsync(()=>fetchJson(`${c.workerBase}/event-results?id=${encodeURIComponent(ev.id)}`, '/event-results'));
     if(res.error) throw new Error(res.error);
     if(GAME!==game) return;
     const results = res.results || [];

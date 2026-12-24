@@ -174,6 +174,12 @@
         a.setAttribute('href', g === 'tm20' ? '#/tm20' + (r === '/' ? '' : r) : '#' + r);
       });
     }
+    /* The current TMNF season, kept apart from RAW: the visitor may be on a TM2020 page when it arrives. */
+    const tmnfData = () => GAME === 'tmnf' ? RAW : DATA.tmnf;
+    function setTmnfData(data) {
+      DATA.tmnf = data;
+      if (GAME === 'tmnf') RAW = data;
+    }
     function setGame(g) {
       if (g !== GAME) {
         if (GAME === 'tmnf') DATA.tmnf = RAW; // RAW always holds the active game's data
@@ -374,7 +380,8 @@
             SEASON_2.savedCopy = true; // pages and the status banner say so
             renderStatusBanner();
             return SEASON_2;
-          });
+          })
+          .catch(err => {season2Promise = null; throw err;});
       }
       return season2Promise;
     }
@@ -401,7 +408,7 @@
     }
     /* [[key, data], ...] oldest first, for every TMNF season. */
     function loadAllTmnfSeasons() {
-      return Promise.all([loadSeason1(), loadSeason2()]).then(([s1, s2]) => [['s1', s1], ['s2', s2], ['s3', GAME === 'tmnf' ? RAW : DATA.tmnf]]);
+      return Promise.all([loadSeason1(), loadSeason2()]).then(([s1, s2]) => [['s1', s1], ['s2', s2], ['s3', tmnfData()]]);
     }
 
     /* Retries a flaky async call a few times with a short, growing pause

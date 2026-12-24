@@ -39,6 +39,15 @@
       const activate = r => document.querySelectorAll(`#nav a[data-route="${r}"], .site-footer a[data-route="${r}"]`).forEach(a => a.classList.add('active'));
       setSeasonTheme(null);
       const route = currentRoute();
+      /* Before the first load is done (init draws the page then) a click only changes where the visitor ends up. How to
+         join and Rules need no results. */
+      const infoPage = route[0] === 'join' || route[0] === 'rules';
+      if (!tmnfData() && !(infoPage && ROUTE_GAME === 'tmnf')) {
+        applyTheme(ROUTE_GAME);
+        activate('/' + (route[0] || ''));
+        main.innerHTML = loaderHTML('Loading SpeedTAS data...');
+        return;
+      }
       if (ROUTE_GAME === 'tm20' && !DATA.tm20) {
         applyTheme('tm20');
         main.innerHTML = `<div class="loader"><div class="spinner"></div> Loading TM2020 data...</div>`;
@@ -51,7 +60,7 @@
       }
       setGame(ROUTE_GAME);
       /* How to join and Rules don't need results, so they work before TM2020's first edition too. */
-      if (route[0] === 'join' || route[0] === 'rules') {
+      if (infoPage) {
         activate('/' + route[0]);
         if (route[0] === 'join') renderJoin(); else renderRules();
         return;

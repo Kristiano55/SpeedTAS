@@ -29,9 +29,9 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { OUT, REPORT, cleanText, get, readJson, retryAfterMs, safeName, writeJson, writeJsonIfChanged } from './lib/common.mjs';
 import { AUTO_IMPORT, EVENT_SETS, MAP_PACKS, MAP_SEARCH, SHEETS } from './lib/config.mjs';
-import { extractHost, extractTitle, migrateEventState, parseEventPage, parseEventResults, updateEvents, wantsResults } from './lib/events.mjs';
+import { boardTime, extractHost, extractTitle, migrateEventState, parseEventPage, parseEventResults, readEventData, readEventPage, readLiteral, updateEvents, wantsResults } from './lib/events.mjs';
 import { datasetChanges, expectedEditions, guardDataset, readSchedule, writeReport } from './lib/guard.mjs';
-import { checkDecoder, inputsToScript, saveInputs, tm2020Decoder, validTm2020Script, writeInputsIndex } from './lib/inputs.mjs';
+import { checkDecoder, inputsToScript, saveInputs, saveTm2020Inputs, tm2020Decoder, validTm2020Script, writeInputsIndex } from './lib/inputs.mjs';
 import { byExpectedAuthor, editionFromMapName, fetchPack, saveThumbs, searchTracks, updateMaps } from './lib/maps.mjs';
 import { AVATAR_MAX_BYTES, avatarHash, relinkVideos, saveAvatarFiles, updateAvatars, updateVideos, videoEdition } from './lib/media.mjs';
 import { autoImport, learnAliases, resolveName, toSeconds } from './lib/names.mjs';
@@ -129,11 +129,11 @@ async function main() {
   if (!process.argv.includes('--sheets')) {
     const r = await saveInputs(events);
     const line = `inputs: ${r.fetched} saved, ${r.unavailable} not available from TAS Exchange (replay download only), ${r.failed} failed, ${r.pending} left for the next run` +
-      ` · TM2020: ${r.tm20.fetched} saved, ${r.tm20.failed} failed, ${r.tm20.pending} left` + (r.removed ? ` · ${r.removed} wrong TM2020 files removed` : '');
+      ` · TM2020: ${r.tm20.fetched} saved, ${r.tm20.failed} failed, ${r.tm20.pending} left, ${r.tm20.unavailable} not readable (tried again after a month)` + (r.removed ? ` · ${r.removed} wrong TM2020 files removed` : '');
     console.log(line); REPORT.notes.push(line);
     if (r.tm20.fetched) REPORT.changes.push(`TM2020 inputs for ${r.tm20.fetched} run${r.tm20.fetched > 1 ? 's' : ''}`);
     if (r.removed) REPORT.changes.push(`${r.removed} wrong TM2020 input files removed`);
-    if (r.tm20.failed) REPORT.warnings.push(`${r.tm20.failed} TM2020 replay(s) could not be decoded; tried again next run.`);
+    if (r.tm20.failed) REPORT.warnings.push(`${r.tm20.failed} TM2020 replay(s) could not be read (a replay that can't be decoded is tried again after a month, anything else next run).`);
     await writeInputsIndex();
   }
   // 5. YouTube videos per edition.
@@ -207,6 +207,22 @@ function selftest() {
   assert(EVENT_SETS.s3.test('SpeedTAS S3 #4') && !EVENT_SETS.s3.test('SpeedTAS S30 #4') && EVENT_SETS.s2.test('SpeedTAS Season2 #30') && !EVENT_SETS.s3.test('SpeedTAS Season2 #30'), 'patterns');
   const row = '<tr><td>#1</td><td><a href="/profile/Rio">Rio</a></td><td>20.43</td><td>-</td><td>21 Nov</td><td><a href="/events/263/replays/2004/download" download>x</a></td></tr>';
   assert(parseEventResults(row)[0].replay === 2004, 'replay id');
+  // The page data TAS Exchange sends now (copied from a real event page, shortened): a JavaScript literal in the start script.
+  const run1 = (id, time, author, more = 'status:"active",disqualification_reason:null') => `{id:${id},time:${time},input_count:null,date:1794167972,${more},author:"${author}",originalOrder:true,authors:[{username:"${author}"}],isCurrentUser:false,user_key:0}`;
+  const live = (runs, { end = 1794168300, download = 1 } = {}) => `<title>SpeedTAS TM20 #4 | TMTAS Exchange</title><p>event:{id:1},replays:[]</p><script>__sveltekit_x = {}; kit.start(app, element, {data:[{"type":"data","data":{event:{id:258,name:"SpeedTAS TM20 #4",description:"1 Hour to TAS\\n\\"event:{id:9},replays:[]\\" \\u003Cb>",start_time:1794164400,end_time:${end},replays_visible:1,allow_replay_download:${download},event_type_config:null,game:"tm2020",creator_username:"Kristiano"},replays:[${runs.join(',')}],ownSubmission:null,userIsAdmin:false},"uses":{"params":["id"]}}]});</script>`;
+  const board = live([run1(1953, 15735, 'Sneak'), run1(1947, 15887, 'Thoman'), run1(1942, 16022, 'Sneak'), run1(1960, 15000, 'Cheat', 'status:"disqualified",disqualification_reason:"noseboost"'), run1(1961, 15001, 'Odd', 'status:"pending",disqualification_reason:null')]);
+  const readBoard = readEventPage(board);
+  assert(JSON.stringify(readBoard.results) === '[{"pos":1,"entrant":"Sneak","time":"15.73","replay":1953},{"pos":2,"entrant":"Thoman","time":"15.88","replay":1947}]', 'page data: best run per player, disqualified runs left out');
+  assert(readBoard.left.map((r) => `${r.name} ${r.status}`).join() === 'Cheat disqualified,Odd pending' && !readBoard.open && !readBoard.hidden, 'page data: runs left out are named');
+  assert(extractHost(board) === 'Kristiano' && readEventData(board).event.description.endsWith('<b>'), 'page data: host and text');
+  assert(!('replay' in readEventPage(live([run1(1, 15735, 'Sneak')], { download: 0 })).results[0]), 'page data: no replay id without downloads');
+  const hiddenBoard = readEventPage(live([run1(1, 'null', 'Sneak'), run1(2, 'null', 'Rio')]));
+  assert(!hiddenBoard.results.length && hiddenBoard.hidden === 2, 'page data: hidden times');
+  assert(readEventPage(board, new Date(1794168299e3)).open && !readEventPage(board, new Date(1794168300e3)).open, 'page data: event still running');
+  assert(readEventPage('<title>x</title><main>new layout</main>').unreadable && !readEventPage(html).unreadable, 'page data: unknown layout noticed');
+  assert(boardTime(14540) === '14.54' && boardTime(17589) === '17.58' && boardTime(111710) === '1:51.71' && boardTime(23675870) === '6:34:35.87' && boardTime(60005) === '1:00.00', 'page data: times');
+  const throws = (s) => { try { readLiteral(s); return false; } catch { return true; } };
+  assert(readLiteral('{a:[1,-2.5,"\\u0041\\n",null,void 0]}').value.a[2] === 'A\n' && ['alert(1)', '{a:f()}', '{a:1', '"abc', '{a:x}', '[1 2]', '1..toString()', 'null.x'].every(throws), 'literal reader refuses code');
   assert(inputsToScript([{ time: 0, action: 'press', value: 'up' }, { time: 750, action: 'steer', value: '963' }]) === '0 press up\n0.75 steer 963\n', 'inputs');
   const evs = { s2: { '1': { results: [{ pos: 1, entrant: 'MidnightEuphoria', time: '10.00' }, { pos: 2, entrant: 'Rio', time: '10.50' }] } },
                 s3: { '1': { results: [{ pos: 1, entrant: 'Rio', time: '9.10' }, { pos: 2, entrant: 'MidnightEuphoria', time: '9.10' }, { pos: 3, entrant: 'NewGuy', time: '9.90' }] } } };
@@ -318,6 +334,26 @@ async function selftestRobot() {
     site[401] = page('SpeedTAS S3 #8', row);
     await scan();
     assert(fixEvents.s3['8'].results.length === 2 && !fixEvents.s3['8'].hidden, 'scan: hidden times read once public');
+    // An edition number corrected on the event: the entry moves with its results, and the freed number can be used again.
+    const nextEvent = { s3: { '4': { id: 420, title: 'SpeedTAS S3 #4', firstSeen: '2026-12-16', results: [{ pos: 1, entrant: 'Rio', time: '10.00' }] } } };
+    const nextState = { titles: { 420: 'SpeedTAS S3 #4' }, pages: {} };
+    site = { 420: page('SpeedTAS S3 #5', row), 421: page('SpeedTAS S3 #4', row3(1, 'Sneak', '11.00')) };
+    await updateEvents(nextState, nextEvent, { fetchPage, now });
+    assert(nextEvent.s3['5'].id === 420 && nextEvent.s3['5'].results.length === 2 && nextEvent.s3['5'].firstSeen === '2026-12-16' && nextEvent.s3['4'].id === 421, 'scan: corrected edition number');
+    // Page data: nothing is taken from a running event, even with public times; a page nobody can read is reported.
+    const dataPage = (title, end, runs) => `<title>${title} | TMTAS Exchange</title><script>kit.start({data:[{event:{id:1,name:"x",end_time:${end},allow_replay_download:1,creator_username:"Kristiano"},replays:[${runs.map(([n, t], i) => `{id:${i + 1},time:${t},status:"active",disqualification_reason:null,author:"${n}"}`).join(',')}]}]})</script>`;
+    const at = now.getTime() / 1000, both = [['Rio', 10000], ['Sneak', 10500]];
+    site = { 430: dataPage('SpeedTAS S3 #1', at + 600, both), 431: '<title>SpeedTAS S3 #2 | TMTAS Exchange</title><main>by</main>' };
+    const runState = { titles: { 429: 'old' }, pages: {} }, runEvents = {};
+    REPORT.attention = [];
+    await updateEvents(runState, runEvents, { fetchPage, now });
+    assert(!runEvents.s3['1'].results.length && runEvents.s3['1'].hidden, 'scan: a running event is not imported');
+    assert(REPORT.attention.some((w) => /no results could be read.*s3 #2 \(event 431\)/.test(w)), 'scan: unreadable page reported');
+    runState.pages = {}; REPORT.attention = [];
+    await updateEvents(runState, runEvents, { fetchPage, now: new Date(now.getTime() + 3600e3) });
+    assert(runEvents.s3['1'].results.length === 2 && !runEvents.s3['1'].hidden, 'scan: read once the event has ended');
+    assert(REPORT.attention.some((w) => /no "by <host> ·" line.*431/.test(w)), 'host: a missing host line stays reported on later runs');
+
     // Event hosts: only EVENT_HOSTS feed standings; a foreign host is skipped (and stays skipped), a missing host line is kept.
     const hosted = (title, host, rows = row) => `<title>${title} | TMTAS Exchange</title><h1>${title}</h1><p>${title} by <a href="/users/1">${host}</a> · TMNF / TMUF</p><table>${rows}</table>`;
     assert(extractHost(hosted('SpeedTAS Season2 #45', 'Kristiano')) === 'Kristiano' && extractHost(page('SpeedTAS S3 #1')) === '', 'host: parsed');
@@ -340,6 +376,18 @@ async function selftestRobot() {
     let threw = '';
     await updateEvents({ titles: { 300: 'x' }, pages: {} }, {}, { fetchPage: refused, now }).catch((e) => { threw = e.message; });
     assert(/refused every request/.test(threw), 'scan: all 403 flagged');
+
+    // TM2020 replays that can't be decoded are left alone for a month; a server error is tried again on the next run.
+    const missing = {}, tmEvs = { '1': { id: 9, results: [{ replay: 900000001 }, { replay: 900000002 }, { replay: 900000003 }] } };
+    let downloads = 0;
+    globalThis.fetch = async (url) => { downloads++; return /900000003/.test(url) ? reply(500) : reply(200, {}, 'x'); };
+    const getDecoder = async () => async () => { throw Object.assign(new Error('bad replay'), { replay: true }); };
+    const quiet = console.warn; console.warn = () => {};
+    const firstTry = await saveTm2020Inputs(tmEvs, 10, { missing, monthAgo: '2000-01-01', getDecoder });
+    const again = await saveTm2020Inputs(tmEvs, 10, { missing, monthAgo: '2000-01-01', getDecoder });
+    console.warn = quiet;
+    assert(firstTry.failed === 3 && Object.keys(missing).sort().join() === 'tm20-900000001,tm20-900000002' && again.failed === 1 && again.unavailable === 2 && downloads === 4, 'tm2020 inputs: broken replays remembered');
+    globalThis.fetch = realFetch;
 
     // Maps: a TAS Exchange outage keeps the previous TAS records; look-alike maps by other authors are skipped.
     const track = (id, name, author) => ({ TrackId: id, TrackName: name, Authors: [{ User: { Name: author } }], HasThumbnail: false });

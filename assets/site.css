@@ -515,6 +515,7 @@
     .pod.p1 { order: 2; } .pod.p2 { order: 1; } .pod.p3 { order: 3; }
     .pod-who { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 100%; padding: 0 2px 12px; }
     .pod-who img, .pod-who .avatar { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--pc); }
+    .pod.shared .pod-who { gap: 5px; }
     .pod-name { max-width: 100%; font-weight: 600; font-size: 15px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pod.p1 .pod-name { font-size: 19px; }
     a.pod-who:hover .pod-name { color: var(--accent); }

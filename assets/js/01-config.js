@@ -198,7 +198,8 @@
             });
           })
           .then(data => SEASON_1 = data)
-          .catch(async err => {console.warn('Season 1 live fetch failed; using saved snapshot.', err); return SEASON_1 = await loadSeason1Snapshot();});
+          .catch(async err => {console.warn('Season 1 live fetch failed; using saved snapshot.', err); return SEASON_1 = await loadSeason1Snapshot();})
+          .catch(err => {season1Promise = null; throw err;}); // the next page that needs it tries again
       }
       return season1Promise;
     }

@@ -381,24 +381,8 @@
   "5": {
    "id": 45,
    "title": "SpeedTAS Season2 #5",
-   "results": [
-    {
-     "pos": 749,
-     "entrant": "Hidden",
-     "time": "7 February 2026 at 19:01"
-    },
-    {
-     "pos": 77,
-     "entrant": "Hidden",
-     "time": "7 February 2026 at 18:59"
-    },
-    {
-     "pos": 74,
-     "entrant": "Hidden",
-     "time": "7 February 2026 at 18:57"
-    }
-   ],
-   "replaysChecked": true
+   "results": [],
+   "firstSeen": "2026-12-24"
   },
   "6": {
    "id": 46,
@@ -2138,14 +2122,8 @@
   "29": {
    "id": 187,
    "title": "SpeedTAS Season2 #29",
-   "results": [
-    {
-     "pos": 25,
-     "entrant": "Hidden",
-     "time": "25 July 2026 at 18:02"
-    }
-   ],
-   "replaysChecked": true
+   "results": [],
+   "firstSeen": "2026-12-24"
   },
   "30": {
    "id": 189,
@@ -3443,5 +3421,5 @@
    "replaysChecked": true
   }
  },
- "updatedAt": "2026-11-26T19:37:47.423Z"
+ "updatedAt": "2026-12-24T16:22:22.234Z"
 }

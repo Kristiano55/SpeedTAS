@@ -302,7 +302,7 @@
       }).catch(err => {if (live()) seasonError(err);});
     }
 
-    function renderEditionDetail(editionId, seasonKey = curKey(), data = null) {
+    function renderEditionDetail(editionId, seasonKey = viewKey(), data = null) {
       setSeasonTheme(seasonKey);
       if (!data) {
         if (seasonKey === curKey()) data = RAW;
@@ -424,7 +424,7 @@
         return;
       }
       const a = p1name || names[0];
-      const b = p2name || names[1] || names[0];
+      const b = p2name && p2name !== a ? p2name : names.find(n => n !== a) || a; // never a player against themselves
       const profileSeason = seasonKey === 'both' ? 'all' : seasonKey; // player links open the season being compared
 
       main.innerHTML = `
@@ -530,15 +530,23 @@
       </div>
     `;
       }
-      document.getElementById('selA').addEventListener('change', draw);
-      document.getElementById('selB').addEventListener('change', draw);
+      /* Picking the player who is already on the other side swaps the two. */
+      let shownPair = [a, b];
+      const pick = side => {
+        const sels = [document.getElementById('selA'), document.getElementById('selB')];
+        if (sels[0].value === sels[1].value) sels[1 - side].value = shownPair[side];
+        shownPair = sels.map(s => s.value);
+        draw();
+      };
+      document.getElementById('selA').addEventListener('change', () => pick(0));
+      document.getElementById('selB').addEventListener('change', () => pick(1));
       main.querySelectorAll('[data-h2h-season]').forEach(btn => btn.addEventListener('click', () => {
         const a = document.getElementById('selA'), b = document.getElementById('selB');
         goSeason(`/versus/${btn.dataset.h2hSeason}` + (a && b && a.value && b.value ? `/${enc(a.value)}/${enc(b.value)}` : ''));
       }));
       document.getElementById('swapH2H').addEventListener('click', () => {
         const selA = document.getElementById('selA'), selB = document.getElementById('selB');
-        const oldA = selA.value; selA.value = selB.value; selB.value = oldA; draw();
+        const oldA = selA.value; selA.value = selB.value; selB.value = oldA; shownPair = [selA.value, selB.value]; draw();
       });
       draw();
     }

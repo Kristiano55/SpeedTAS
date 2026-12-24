@@ -40,8 +40,11 @@ Kristiano55/SpeedTAS-Testing is the old test copy, push to both until Kristiano 
   `announced: false` in `assets/js/01-config.js` keep it out of the served files. Don't write the date anywhere in
   this repo (code, docs, commits) until Kristiano says it's public; then fill those three in.
 - Data commits come from `speedtas-bot` (update-data.yml: Saturday every 30 min 17:17–21:47 UTC, Sunday,
-  Wednesday). Problems open a GitHub issue labelled `data-update`; the next clean run closes it.
+  Wednesday). Problems and things to check (ties, unknown names, held-back editions) open a GitHub issue
+  labelled `data-update`; the next clean run closes it.
 
+- The robot never scores a run under a host's name (`EVENT_HOSTS`): Kristiano uploads for others and sometimes competes,
+  so that edition waits for the sheet.
 - Hosting files: `_headers` (cache + Content-Security-Policy; a new external origin must be added there or the site
   check fails), `404.html`, `robots.txt` (written by share-pages.mjs). Player pictures are saved in `data/avatars/`.
 - The robot is also started by a Cloudflare Worker cron (`docs/robot-cron-worker.js`), GitHub's schedule is the backup.

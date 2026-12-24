@@ -6,14 +6,16 @@ import { stripTags } from './events.mjs';
 
 export const WORKER = 'https://speedtas-api.kristianogeorgiev652.workers.dev';
 
-export async function updateAvatars(previous) {
+/* Pictures of known players are looked up again only with `refresh` (the Wednesday run): Discord lookups can alternate
+   between an old and a new answer, and every change redraws cards and publishes the site. New players always get theirs. */
+export async function updateAvatars(previous, { refresh = true } = {}) {
   const prev = { players: {}, avatars: {}, ...previous };
   const res = await get(`${WORKER}/players`);
   if (!res.ok) throw new Error(`Worker /players HTTP ${res.status}`);
   const players = {};
   Object.entries((await res.json()).players || {}).forEach(([name, id]) => { if (/^\d{15,25}$/.test(String(id))) players[name] = String(id); });
   if (!Object.keys(players).length) throw new Error('Worker returned no players');
-  const avatars = {}, queue = [...new Set(Object.values(players))];
+  const avatars = {}, queue = [...new Set(Object.values(players))].filter((id) => refresh || !(id in prev.avatars));
   let calls = 0;
   while (queue.length && calls < 60) {
     const batch = queue.splice(0, 20); calls++;
@@ -26,7 +28,7 @@ export async function updateAvatars(previous) {
     } catch (err) { console.warn(`avatars batch: ${err.message}`); }
   }
   // A lookup that failed this time keeps last run's picture.
-  Object.values(players).forEach((id) => { if (!(id in avatars) && prev.avatars[id]) avatars[id] = prev.avatars[id]; });
+  Object.values(players).forEach((id) => { if (!(id in avatars) && id in prev.avatars) avatars[id] = prev.avatars[id]; });
   // Sorted, so the file only changes when a picture does (the Worker answers batches in any order).
   const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
   return { players: sorted(players), avatars: sorted(avatars), calls };

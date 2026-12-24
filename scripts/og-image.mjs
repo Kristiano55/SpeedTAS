@@ -14,7 +14,7 @@ const SEASONS = {
   s3: { label: 'Season 3', bestOf: 9, editions: 12, accent: '#b388ff' },
   s2: { label: 'Season 2', bestOf: null, editions: null, accent: '#e9fb59' },
 };
-const POINTS = { 1: 10, 2: 7, 3: 6, 4: 5, 5: 4, 6: 3, 7: 2, 8: 1 };
+export const POINTS = { 1: 10, 2: 7, 3: 6, 4: 5, 5: 4, 6: 3, 7: 2, 8: 1 };
 const PODIUM = { 1: '#ffcf3f', 2: '#d5dbe3', 3: '#e08a4f' };
 
 const readJson = async (f, d) => { try { return JSON.parse(await readFile(f, 'utf8')); } catch { return d; } };

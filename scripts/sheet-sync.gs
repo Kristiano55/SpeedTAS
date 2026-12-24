@@ -4,7 +4,8 @@
  * The data Action adds a finished edition to the website as soon as TAS Exchange shows its times
  * (marked "auto"). This script copies those editions into the Editions tab, so the sheet stays the
  * full record. It only fills an edition row that is still empty, and adds a column for a new player.
- * It never changes results that are already in the sheet.
+ * It never changes results that are already in the sheet. An edition with equal times (two players on one place) is
+ * left for you: check the precise time and fill it in by hand.
  *
  * Setup (once, in the Season 3 sheet):
  *   1. Extensions > Apps Script, paste this file, save.
@@ -13,7 +14,7 @@
  * For the TM2020 sheet, paste it there too and set DATA_FILE to 'tm20'.
  */
 const DATA_FILE = 's3';
-const SITE = 'https://kristiano55.github.io/SpeedTAS-Testing';
+const SITE = 'https://speedtas-tm.pages.dev';
 const TAB = 'Editions';
 
 function onOpen() {
@@ -34,7 +35,7 @@ function importAutoResults() {
 
   const sh = SpreadsheetApp.getActive().getSheetByName(TAB);
   const header = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
-  const key = n => String(n).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const key = n => String(n).replace(/\s*\([^)]*\)\s*$/, '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const colOf = {};
   header.forEach((h, i) => { if (i > 0 && h !== '') colOf[key(h)] = i + 1; });
   const firstCol = sh.getRange(1, 1, sh.getLastRow(), 1).getValues().map(r => String(r[0]).trim());
@@ -42,6 +43,8 @@ function importAutoResults() {
   let imported = 0;
   auto.forEach(ed => {
     const row = firstCol.indexOf(String(ed.edition)) + 1;
+    const places = Object.values(ed.results);
+    if (new Set(places).size < places.length) { console.log(`Edition ${ed.edition} has a tie: check the precise time and fill it in by hand.`); return; }
     if (row < 2) return; // no row for this edition number: leave it for a human
     const width = sh.getLastColumn();
     const existing = sh.getRange(row, 2, 1, Math.max(1, width - 1)).getValues()[0];

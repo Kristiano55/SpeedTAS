@@ -1,6 +1,7 @@
 // scripts/lib/guard.mjs — Guard against bad sheet data, missing-results check, run report and commit message.
 // Part of scripts/update-data.mjs (see the top of that file for what a run does).
 import { writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { REPORT, cleanText, safeName } from './common.mjs';
 
 export const ARCHIVE_SEASONS = ['s1', 's2'];
@@ -17,7 +18,7 @@ export function guardDataset(key, fresh, prev, allowRemovals = false) {
   }
   const seen = new Set();
   fresh.editions.forEach((e) => {
-    if (seen.has(e.edition)) warnings.push(`${key}: edition ${cleanText(e.edition)} appears twice in the sheet.`);
+    if (seen.has(e.edition)) problems.push(`${key}: edition ${cleanText(e.edition)} appears twice in the sheet, which would count its points twice; kept the previous data. Fix the edition number in the sheet.`);
     seen.add(e.edition);
     const bad = Object.entries(e.results).filter(([, p]) => !Number.isInteger(p) || p < 1).map(([n]) => n);
     if (bad.length) warnings.push(`${key} edition ${cleanText(e.edition)}: placement that isn't a whole number 1 or more for ${bad.map(safeName).join(', ')}.`);
@@ -62,9 +63,11 @@ export async function writeReport(startedAt) {
   const list = (title, xs) => (xs.length ? `### ${title}\n${xs.map((x) => `- ${x}`).join('\n')}\n\n` : '');
   const md = `## SpeedTAS data update · ${startedAt.slice(0, 16).replace('T', ' ')} UTC\n\n` +
     (REPORT.problems.length ? `**${REPORT.problems.length} problem(s).** The previous data was kept for these, so the site still works.\n\n` : '**All sources OK.**\n\n') +
-    list('Problems', REPORT.problems) + list('Changes', REPORT.changes.length ? REPORT.changes : ['No result changes.']) + list('Warnings', REPORT.warnings) + list('Details', REPORT.notes);
+    list('Problems', REPORT.problems) + list('Please check', REPORT.attention) + list('Changes', REPORT.changes.length ? REPORT.changes : ['No result changes.']) + list('Warnings', REPORT.warnings) + list('Details', REPORT.notes);
   await writeFile('run-report.md', md);
-  await writeFile('run-report.json', JSON.stringify({ at: startedAt, problems: REPORT.problems.length, warnings: REPORT.warnings.length, changes: REPORT.changes }, null, 1) + '\n');
+  // Same signature = same things to look at: the workflow then doesn't comment on the open issue again.
+  const signature = createHash('sha256').update([...REPORT.problems, ...REPORT.attention].sort().join('\n')).digest('hex').slice(0, 12);
+  await writeFile('run-report.json', JSON.stringify({ at: startedAt, problems: REPORT.problems.length + REPORT.attention.length, signature, warnings: REPORT.warnings.length, changes: REPORT.changes }, null, 1) + '\n');
   const headline = REPORT.changes.length ? REPORT.changes.slice(0, 3).join('; ') : 'refresh';
   await writeFile('commit-message.txt', `data: ${headline.length > 100 ? headline.slice(0, 97) + '...' : headline}\n\n${REPORT.changes.map((c) => `- ${c}`).join('\n')}\n`);
 }

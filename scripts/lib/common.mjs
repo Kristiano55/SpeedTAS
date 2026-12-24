@@ -36,7 +36,9 @@ export async function get(url, opts = {}) {
   }
 }
 
-export const REPORT = { problems: [], warnings: [], changes: [], notes: [] };
+/* problems = a source failed or was refused; attention = data is fine but Kristiano has to look at something (a tie, an
+   unknown name, an edition held back). Both open the "data update" issue; warnings only show in the run's own report. */
+export const REPORT = { problems: [], attention: [], warnings: [], changes: [], notes: [] };
 
 /* A player, map or edition name as it may appear in the run report (which becomes a GitHub issue): no mentions,
    links or HTML, shown as code. */

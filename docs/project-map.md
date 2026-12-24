@@ -136,9 +136,9 @@ Good to know: Inputs come from data/inputs/ (TMNF) or data/inputs/tm20/ (TM2020)
   - `paintTimes` 139
   - `paintRuns` 161
   - `seasonTimes` 180 — times per edition
-  - `fillHistoryTimes` 191
-  - `openInputs` 210 — Inputs panel
-  - `attachEditionEvent` 233 — TAS Exchange link and runs on an edition
+  - `fillHistoryTimes` 194
+  - `openInputs` 213 — Inputs panel
+  - `attachEditionEvent` 236 — TAS Exchange link and runs on an edition
 
 Uses: Data files
 Used by: History & editions, Records & rivalries
@@ -252,7 +252,7 @@ Used by: Router & boot
 
 The standings table (sortable, Show all, CSV), the latest result card with its map, the countdown and live Saturday banner, and who can still win.
 
-- `assets/js/07-home.js` lines 1–508:
+- `assets/js/07-home.js` lines 1–509:
   - `renderHome` 5 — draws the home page
   - `fillLatestMap` 237 — map strip on the latest result
   - `sortBoard` 260
@@ -260,20 +260,20 @@ The standings table (sortable, Show all, CSV), the latest result card with its m
   - `statusRegion` 301
   - `announce` 306
   - `sortMessage` 311
-  - `agoText` 322
-  - `showDataAge` 329
-  - `exportLeaderboardCSV` 344
-  - `lisbonMoment` 357
-  - `scheduledEditionOn` 366
-  - `nextEditionLisbon` 376
-  - `startCountdown` 396 — next edition countdown
-  - `tick` 398
-  - `titleRace` 423 — who can still win
-  - `titleRaceHTML` 433
-  - `todaysEdition` 459
-  - `liveState` 468
-  - `liveBannerHTML` 482
-  - `startLiveBanner` 489 — live Saturday banner
+  - `agoText` 323
+  - `showDataAge` 330
+  - `exportLeaderboardCSV` 345
+  - `lisbonMoment` 358
+  - `scheduledEditionOn` 367
+  - `nextEditionLisbon` 377
+  - `startCountdown` 397 — next edition countdown
+  - `tick` 399
+  - `titleRace` 424 — who can still win
+  - `titleRaceHTML` 434
+  - `todaysEdition` 460
+  - `liveState` 469
+  - `liveBannerHTML` 483
+  - `startLiveBanner` 490 — live Saturday banner
 
 Uses: Stats engine, Charts
 
@@ -303,9 +303,9 @@ The edition list, and each edition page: full results, times, replays, inputs, t
 - `assets/js/08-charts-pages.js` lines 262–369:
   - `renderHistory` 263 — edition list
   - `renderEditionDetail` 305 — one edition's page
-- `assets/js/03-sources.js` lines 293–341:
-  - `fillEditionVideo` 298
-  - `fillMapCard` 313
+- `assets/js/03-sources.js` lines 297–345:
+  - `fillEditionVideo` 302
+  - `fillMapCard` 317
 
 Uses: Race sources, Sharing
 
@@ -313,7 +313,7 @@ Uses: Race sources, Sharing
 
 Compare two players across seasons, race by race.
 
-- `assets/js/08-charts-pages.js` lines 370–545:
+- `assets/js/08-charts-pages.js` lines 370–553:
   - `h2hAvatarHTML` 371
   - `combinedSeasonData` 385
   - `renderVersus` 405 — head-to-head page
@@ -346,13 +346,13 @@ Uses: Stats engine, Race sources
 
 Every map with its picture, author time, TAS record and how close the winner got.
 
-- `assets/js/03-sources.js` lines 271–292:
-  - `recordProgress` 281
-  - `progressHTML` 288
-- `assets/js/03-sources.js` lines 342–396:
-  - `winnerTimes` 342
-  - `renderMaps` 356 — maps page
-  - `resetSourceCaches` 389
+- `assets/js/03-sources.js` lines 274–296:
+  - `recordProgress` 285
+  - `progressHTML` 292
+- `assets/js/03-sources.js` lines 346–400:
+  - `winnerTimes` 346
+  - `renderMaps` 360 — maps page
+  - `resetSourceCaches` 393
 
 Uses: Data files
 
@@ -409,13 +409,13 @@ Used by: Home & standings, Players & profiles
 
 Copy link (uses the share pages), the Discord results post with pings and clip, and the downloadable season/champion card.
 
-- `assets/js/03-sources.js` lines 397–500:
-  - `loadShareIndex` 404
-  - `shareUrl` 407 — share page address for a player or edition
-  - `wireCopyLink` 416 — Copy link button
-  - `resultsPostText` 424 — Discord results message
-  - `openTextModal` 459
-  - `openResultsPost` 469
+- `assets/js/03-sources.js` lines 401–504:
+  - `loadShareIndex` 408
+  - `shareUrl` 411 — share page address for a player or edition
+  - `wireCopyLink` 420 — Copy link button
+  - `resultsPostText` 428 — Discord results message
+  - `openTextModal` 463
+  - `openResultsPost` 473
 - `assets/js/04-season-data.js` lines 41–147:
   - `loadImage` 42
   - `drawHonorIcon` 49
@@ -432,11 +432,11 @@ scripts/update-data.mjs is the run order (sheets, events, auto-import, inputs, m
 
 Good to know: npm test runs the offline self-test (parsers plus the robot logic with mocked fetches). --probe-maps, --probe-tm20 <event> <replay> and --probe-event <event> test TMX search, the TM2020 decoder and an event page without saving. --trust-decoder accepts a changed TM2020 decoder.
 
-- `scripts/update-data.mjs` lines 1–408:
-  - `main` 39 — one full data run
-  - `selftest` 185 — offline parser tests
-  - `selftestRobot` 239
-  - `probeMaps` 375 — tests the TMX name search
+- `scripts/update-data.mjs` lines 1–461:
+  - `main` 40 — one full data run
+  - `selftest` 193 — offline parser tests
+  - `selftestRobot` 257
+  - `probeMaps` 428 — tests the TMX name search
 
 Uses: Outside services
 Used by: GitHub Actions
@@ -445,17 +445,17 @@ Used by: GitHub Actions
 
 config.mjs lists every source and limit (sheets, TAS Exchange event sets, TMX packs, map search, auto-import); sheets.mjs reads the Google Sheets like the Worker does; common.mjs has the shared HTTP and file helpers and the run report.
 
-- `scripts/lib/config.mjs` lines 1–73
+- `scripts/lib/config.mjs` lines 1–79
 - `scripts/lib/sheets.mjs` lines 1–73:
   - `buildDatasetFromGrid` 5
   - `parseCsvGrid` 30
   - `parseGvizText` 47
   - `fetchSheet` 61 — reads one Google Sheet
-- `scripts/lib/common.mjs` lines 1–58:
+- `scripts/lib/common.mjs` lines 1–60:
   - `retryAfterMs` 14
   - `get` 23 — HTTP request with timeout and one 429/503 retry
-  - `readJson` 47
-  - `writeJsonIfChanged` 52
+  - `readJson` 49
+  - `writeJsonIfChanged` 54
 
 Uses: Outside services
 
@@ -463,21 +463,21 @@ Uses: Outside services
 
 Finds every SpeedTAS event on TAS Exchange with its results, times and replay ids; matches entrant names to sheet players and auto-imports Season 3 / TM2020 results before they're in the sheet.
 
-Good to know: Event names must look like "SpeedTAS S3 #4" or "SpeedTAS Season 3 #4" to be recognised, and be hosted by someone in EVENT_HOSTS (scripts/lib/config.mjs; read from the "... by <host> ·" line); other hosts are skipped and reported. Event ids that errored (5xx, 429, 403, network) are retried on later runs; events with hidden times are re-read for 14 days after first seen (firstSeen in data/events.json).
+Good to know: Event names must look like "SpeedTAS S3 #4" or "SpeedTAS Season 3 #4" to be recognised, and be hosted by someone in EVENT_HOSTS (scripts/lib/config.mjs; read from the "... by <host> ·" line); other hosts are skipped and reported. Event ids that errored (5xx, 429, 403, network) are retried on later runs; events are re-read for 14 days after first seen (firstSeen in data/events.json), so hidden times, corrections and removed runs are picked up; the newest ids that aren't an edition are read again for a new title. An edition with a run under a host's name is held back for the sheet.
 
-- `scripts/lib/events.mjs` lines 1–171:
-  - `extractTitle` 9
-  - `parseEventResults` 15
-  - `extractHost` 29 — event host from the page
-  - `fetchEventPage` 39
-  - `migrateEventState` 52
-  - `wantsResults` 66
-  - `updateEvents` 72 — scans TAS Exchange events
-- `scripts/lib/names.mjs` lines 1–75:
-  - `oneLetterApart` 7
-  - `learnAliases` 14 — learns name spellings
-  - `resolveName` 41 — TAS Exchange name to sheet name
-  - `autoImport` 53 — results from times before the sheet
+- `scripts/lib/events.mjs` lines 1–205:
+  - `extractTitle` 10
+  - `parseEventPage` 17
+  - `extractHost` 34 — event host from the page
+  - `fetchEventPage` 44
+  - `migrateEventState` 58
+  - `wantsResults` 76
+  - `updateEvents` 81 — scans TAS Exchange events
+- `scripts/lib/names.mjs` lines 1–86:
+  - `oneLetterApart` 10
+  - `learnAliases` 17 — learns name spellings
+  - `resolveName` 44 — TAS Exchange name to sheet name
+  - `autoImport` 61 — results from times before the sheet
 
 Uses: Outside services
 
@@ -519,17 +519,17 @@ Uses: Outside services
 
 #### Avatars & videos
 
-Discord pictures via the Worker (sorted so the file only changes when a picture does), the site's own 128 px copies in data/avatars/ (downloaded when a picture changes), and YouTube uploads linked to editions by title.
+Discord pictures via the Worker (sorted so the file only changes when a picture does), the site's own 128 px copies in data/avatars/ (downloaded when a picture changes; known players only on the Wednesday run or with --refresh-avatars), and YouTube uploads linked to editions by title.
 
-- `scripts/lib/media.mjs` lines 1–162:
-  - `updateAvatars` 9 — Discord pictures via the Worker
-  - `avatarHash` 36
-  - `saveAvatarFiles` 48 — the site's own copies of the pictures
-  - `videoEdition` 84
-  - `collectVideos` 100
-  - `fetchChannelList` 110
-  - `relinkVideos` 130
-  - `updateVideos` 143 — YouTube uploads per edition
+- `scripts/lib/media.mjs` lines 1–164:
+  - `updateAvatars` 11 — Discord pictures via the Worker
+  - `avatarHash` 38
+  - `saveAvatarFiles` 50 — the site's own copies of the pictures
+  - `videoEdition` 86
+  - `collectVideos` 102
+  - `fetchChannelList` 112
+  - `relinkVideos` 132
+  - `updateVideos` 145 — YouTube uploads per edition
 
 Uses: Outside services
 
@@ -539,12 +539,12 @@ Refuses sheet data that would lose editions, warns about odd placements, spots a
 
 Good to know: Names in the run report (it becomes a GitHub issue) go through safeName: no @, [ ], < >, shown as code.
 
-- `scripts/lib/guard.mjs` lines 1–70:
-  - `guardDataset` 8 — refuses data that loses editions
-  - `datasetChanges` 30 — what changed, for the report
-  - `readSchedule` 43 — reads the schedule from 01-config.js
-  - `expectedEditions` 50 — editions due by now
-  - `writeReport` 61 — run report + commit message
+- `scripts/lib/guard.mjs` lines 1–73:
+  - `guardDataset` 9 — refuses data that loses editions
+  - `datasetChanges` 31 — what changed, for the report
+  - `readSchedule` 44 — reads the schedule from 01-config.js
+  - `expectedEditions` 51 — editions due by now
+  - `writeReport` 62 — run report + commit message
 
 Uses: Config & seasons
 
@@ -583,7 +583,7 @@ npm run check: stamps assets, rebuilds this map, runs the self-test and site-che
 
 Good to know: After changing code: npm run check, then commit index.html, 404.html and docs/project-map.md with the change. site-check serves the site with the headers from _headers and fails on any Content-Security-Policy violation: a new outside service needs a line there.
 
-- `scripts/site-check.mjs` lines 1–403:
+- `scripts/site-check.mjs` lines 1–421:
   - `audit` 21 — accessibility check of a page
   - `headersFor` 40
   - `newPage` 64

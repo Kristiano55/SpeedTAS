@@ -2,7 +2,8 @@
 // Part of scripts/update-data.mjs (see the top of that file for what a run does).
 import { REPORT, get, safeName } from './common.mjs';
 import { byExpectedAuthor } from './maps.mjs';
-import { EVENT_HOSTS, EVENT_LOOKAHEAD, EVENT_RETRY_MAX, EVENT_SCAN_FROM, EVENT_SCAN_KNOWN, EVENT_SETS, REPLAY_BACKFILL, RESULT_RECHECKS, RESULT_RETRY_DAYS } from './config.mjs';
+import { toSeconds } from './names.mjs';
+import { AUTO_IMPORT, EVENT_HOSTS, EVENT_LOOKAHEAD, EVENT_RENAME_CHECKS, EVENT_RETRY_MAX, EVENT_SCAN_FROM, EVENT_SCAN_KNOWN, EVENT_SETS, REPLAY_BACKFILL, RESULT_RECHECKS, RESULT_RETRY_DAYS, STUCK_EVENT_DAYS } from './config.mjs';
 
 export const stripTags = (s) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
 
@@ -11,19 +12,23 @@ export function extractTitle(html) {
   return m ? stripTags(m[1]).replace(/\s*[|\-–—]\s*TMTAS Exchange\s*$/i, '').trim() : '';
 }
 
-/* The results board: <tr> rows whose first cell holds the position. Rows whose time is hidden are ignored. */
-export function parseEventResults(html) {
+/* The results board: <tr> rows whose first cell holds the position. A row without a real time is left out: hidden runs
+   say "Hidden" as the time, or as the name with the upload date next to it. `hidden` counts those rows. */
+export function parseEventPage(html) {
   const results = [];
+  let hidden = 0;
   for (const [, row] of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
     const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => stripTags(m[1]));
     if (cells.length < 3) continue;
     const pos = cells[0].match(/#?(\d+)/);
-    if (!pos || !/\d/.test(cells[2]) || /hidden/i.test(cells[2])) continue;
+    if (/^hidden$/i.test(cells[1]) || /hidden/i.test(cells[2])) { hidden++; continue; }
+    if (!pos || toSeconds(cells[2]) == null) continue;
     const replay = row.match(/\/events\/\d+\/replays\/(\d+)\/download/); // present only when downloads are enabled
     results.push({ pos: parseInt(pos[1], 10), entrant: cells[1], time: cells[2], ...(replay ? { replay: Number(replay[1]) } : {}) });
   }
-  return results;
+  return { results, hidden };
 }
+export const parseEventResults = (html) => parseEventPage(html).results;
 
 /* The host from the line under the title ("SpeedTAS Season2 #45 by Kristiano · TMNF / TMUF"); '' when not found. */
 export function extractHost(html) {
@@ -48,13 +53,17 @@ export async function fetchEventPage(id) {
 const DAY = 86400e3;
 
 /* Older files counted reads ("checks", given up after 4). Now an event without results carries the day it was first
-   seen and is re-read for RESULT_RETRY_DAYS from then; old entries without results get a fresh window. */
+   seen and is re-read for RESULT_RETRY_DAYS from then; old entries without results get a fresh window. "Hidden" rows that
+   older runs stored as results are dropped, so those events are read again too. */
 export function migrateEventState(events, now = new Date()) {
   const today = now.toISOString().slice(0, 10);
   for (const evs of Object.values(events)) {
     if (!evs || typeof evs !== 'object') continue;
     for (const ev of Object.values(evs)) {
-      if (!ev || typeof ev !== 'object' || !('checks' in ev)) continue;
+      if (!ev || typeof ev !== 'object') continue;
+      const real = (ev.results || []).filter((r) => !/^hidden$/i.test(r.entrant || ''));
+      if (real.length < (ev.results || []).length) { ev.results = real; delete ev.replaysChecked; if (!real.length) ev.firstSeen = today; }
+      if (!('checks' in ev)) continue;
       if (!(ev.results || []).length && !ev.firstSeen) ev.firstSeen = today;
       delete ev.checks;
     }
@@ -62,10 +71,10 @@ export function migrateEventState(events, now = new Date()) {
   return events;
 }
 
-/* An event whose times are still hidden is worth another read while it is inside its retry window. */
+/* An event is worth another read while it is inside its retry window: its times may still be hidden, or a run may be
+   corrected, removed or added after the first read. */
 export function wantsResults(ev, now = new Date()) {
-  if (ev.results && ev.results.length) return false;
-  if (!ev.firstSeen) return true;
+  if (!ev.firstSeen) return !(ev.results && ev.results.length);
   return now.getTime() - Date.parse(ev.firstSeen + 'T00:00:00Z') <= RESULT_RETRY_DAYS * DAY;
 }
 
@@ -91,7 +100,8 @@ export async function updateEvents(state, events, { fetchPage = fetchEventPage, 
     state.retry[bid] = (state.retry[bid] || 0) + 1;
     return false;
   };
-  let id = ids.length ? Math.max(...ids) + 1 : EVENT_SCAN_FROM;
+  const newest = ids.length ? Math.max(...ids) : 0;
+  let id = newest ? newest + 1 : EVENT_SCAN_FROM;
   const retry = Object.keys(state.retry).map(Number).filter((r) => r < id && !(r in state.titles));
   for (let i = 0; i < retry.length; i += 6) {
     const batch = retry.slice(i, i + 6);
@@ -102,6 +112,16 @@ export async function updateEvents(state, events, { fetchPage = fetchEventPage, 
   const dropped = Object.entries(state.retry).filter(([, n]) => n >= EVENT_RETRY_MAX).map(([bid]) => bid);
   dropped.forEach((bid) => { delete state.retry[bid]; });
   if (dropped.length) REPORT.warnings.push(`TAS Exchange event id(s) ${dropped.join(', ')} failed ${EVENT_RETRY_MAX} times in a row; no longer retried.`);
+  // The newest ids that aren't an edition: a draft event may have got its real title, or been published, since.
+  const isEdition = (title) => Object.values(EVENT_SETS).some((re) => re.test(title || '')) && !!editionOf(title);
+  const recheck = Array.from({ length: EVENT_RENAME_CHECKS }, (_, i) => newest - i)
+    .filter((r) => r >= EVENT_SCAN_FROM && !isEdition(state.titles[r]) && !retry.includes(r) && !(r in state.pages));
+  for (let i = 0; i < recheck.length; i += 6) {
+    const batch = recheck.slice(i, i + 6);
+    const pages = await Promise.all(batch.map((bid) => fetchPage(bid)));
+    requests += batch.length;
+    batch.forEach((bid, j) => { if (pages[j].html) seen(bid, pages[j]); }); // no answer: simply read again next run
+  }
   while (id <= EVENT_SCAN_KNOWN || missRun < EVENT_LOOKAHEAD) {
     const batch = Array.from({ length: 6 }, (_, i) => id + i);
     const pages = await Promise.all(batch.map((bid) => fetchPage(bid)));
@@ -117,7 +137,7 @@ export async function updateEvents(state, events, { fetchPage = fetchEventPage, 
   if (errors) REPORT.warnings.push(`TAS Exchange: ${errors} event page(s) failed${refused ? ` (${refused} refused with 403/429)` : ''}; retried next run.`);
   // Match titles to editions; keep the highest id when an edition was posted twice. Events hosted by someone not in
   // EVENT_HOSTS are skipped (already stored events are never removed); a page without a host line is kept.
-  const noHost = [];
+  const noHost = [], foreign = [];
   for (const [eid, title] of Object.entries(state.titles)) {
     for (const [set, re] of Object.entries(EVENT_SETS)) {
       if (!re.test(title)) continue;
@@ -125,7 +145,7 @@ export async function updateEvents(state, events, { fetchPage = fetchEventPage, 
       if (!ed) continue;
       const host = state.hosts[eid], fresh = eid in state.pages;
       if (host && !byExpectedAuthor([host], EVENT_HOSTS)) {
-        if (fresh) REPORT.warnings.push(`TAS Exchange event ${eid} ${safeName(title)} is hosted by ${safeName(host)}, not ${EVENT_HOSTS.join(' or ')}; skipped. Add the host to EVENT_HOSTS in scripts/lib/config.mjs if it is official.`);
+        foreign.push({ set, ed, fresh, recent: Number(eid) > id - EVENT_LOOKAHEAD - EVENT_RENAME_CHECKS, text: `TAS Exchange event ${eid} ${safeName(title)} is hosted by ${safeName(host)}, not ${EVENT_HOSTS.join(' or ')}; skipped. Add the host to EVENT_HOSTS in scripts/lib/config.mjs if it is official.` });
         continue;
       }
       if (!host && fresh) noHost.push(`${eid} ${safeName(title)}`);
@@ -134,8 +154,13 @@ export async function updateEvents(state, events, { fetchPage = fetchEventPage, 
       if (!prev || Number(eid) > prev.id) events[set][ed] = { id: Number(eid), title, results: [], firstSeen: today };
     }
   }
-  if (noHost.length) REPORT.warnings.push(`TAS Exchange event(s) with no "by <host> ·" line on the page (kept; check they are official, the page layout may have changed): ${noHost.join(', ')}.`);
-  // Results: read pages we just fetched, then re-read events whose times were still hidden (each run, for
+  // Reported for as long as the event is recent and the edition has no official event; a look-alike of a known edition is only noted.
+  for (const f of foreign) {
+    if (f.recent && !(events[f.set] || {})[f.ed]) REPORT.attention.push(f.text);
+    else if (f.fresh) REPORT.warnings.push(f.text);
+  }
+  if (noHost.length) REPORT.attention.push(`TAS Exchange event(s) with no "by <host> ·" line on the page (kept; check they are official, the page layout may have changed): ${noHost.join(', ')}.`);
+  // Results: read pages we just fetched, then re-read the recent events (each run, for
   // RESULT_RETRY_DAYS after the event was first seen; at most RESULT_RECHECKS pages per run).
   let rechecks = 0;
   const waiting = [];
@@ -148,11 +173,20 @@ export async function updateEvents(state, events, { fetchPage = fetchEventPage, 
         rechecks++; requests++;
         html = (await fetchPage(ev.id)).html;
       }
-      if (html) ev.results = parseEventResults(html);
-      if (ev.results && ev.results.length) delete ev.firstSeen;
-      else waiting.push(`${set} #${ed}`);
+      if (html) {
+        const read = parseEventPage(html), complete = (ev.results || []).length > 0 && !ev.hidden;
+        if (!complete || (read.results.length && !read.hidden)) { // a full board that got hidden or emptied again: keep what we have
+          ev.results = read.results;
+          if (read.hidden) ev.hidden = true; else delete ev.hidden;
+          if (read.results.length) ev.replaysChecked = true;
+        }
+      }
+      if (ev.hidden || !(ev.results || []).length) waiting.push(`${set} #${ed}`);
     }
   }
+  const stuck = Object.entries(events).filter(([set]) => set in AUTO_IMPORT).flatMap(([set, evs]) => Object.entries(evs)
+    .filter(([, ev]) => (ev.hidden || !(ev.results || []).length) && ev.firstSeen && now.getTime() - Date.parse(ev.firstSeen + 'T00:00:00Z') > STUCK_EVENT_DAYS * DAY)
+    .map(([ed, ev]) => ({ set, ed, id: ev.id })));
   if (waiting.length) REPORT.notes.push(`events: times still hidden for ${waiting.join(', ')}; re-read each run for ${RESULT_RETRY_DAYS} days after first seen.`);
   // Events read before replay ids were collected: re-read them once, a few per run.
   let backfill = 0;
@@ -167,5 +201,5 @@ export async function updateEvents(state, events, { fetchPage = fetchEventPage, 
     }
   }
   delete state.pages;
-  return requests;
+  return { requests, stuck };
 }

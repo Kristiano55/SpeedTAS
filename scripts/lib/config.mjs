@@ -38,10 +38,16 @@ export const EVENT_LOOKAHEAD = 15;
       // this many missing ids in a row = past the newest event
 export const RESULT_RECHECKS = 12;
 
-      // most event pages re-read per run for results that were still hidden
+      // most event pages re-read per run for hidden or corrected results
 export const RESULT_RETRY_DAYS = 14;
 
-  // an event whose times stay hidden is re-read on every run for this many days after it was first seen
+  // an event is re-read on every run for this many days after it was first seen (hidden times, corrections, removed runs)
+export const EVENT_RENAME_CHECKS = 10;
+
+  // the newest event ids that aren't a SpeedTAS edition are read again each run: a draft may have been renamed since
+export const STUCK_EVENT_DAYS = 8;
+
+  // an event still without results this long after it was first seen is reported
 export const EVENT_RETRY_MAX = 10;
 
   // an event id that errored (5xx, 429, 403, network) is retried on later runs, at most this many times

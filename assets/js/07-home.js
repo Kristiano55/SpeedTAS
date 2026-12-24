@@ -277,7 +277,7 @@
       document.querySelectorAll('#leaderboardTable th[data-key]').forEach(th => {
         const sortBy = () => {
           if (sortState.key === th.dataset.key) sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc';
-          else {sortState.key = th.dataset.key; sortState.dir = 'desc';}
+          else {sortState.key = th.dataset.key; sortState.dir = ['name', 'rank', 'avgPlacement'].includes(sortState.key) ? 'asc' : 'desc';} // best (or A) first
           const key = th.dataset.key;
           renderHome(HOME_PAGE);
           announce(sortMessage(sortState));
@@ -316,7 +316,8 @@
       return `Sorted by ${label}, ${asc ? 'lowest' : 'highest'} first`;
     }
 
-    /* "Data updated 12 min ago" by the table on the home page: when the data robot last ran (data/updated.json).
+    /* "Data last changed 12 min ago" by the table on the home page: when the data robot last published a change
+       (data/updated.json; a run that finds nothing new publishes nothing).
        Relative to the visitor's clock, so no time zone is involved; the exact time is in the tooltip. No file, no line. */
     let dataAgeTimer = null, updatedFetched = 0;
     function agoText(ms) {
@@ -332,7 +333,7 @@
         if (!el || !live()) {clearInterval(dataAgeTimer); dataAgeTimer = null; return;}
         if (!UPDATED_AT) return;
         const at = new Date(UPDATED_AT);
-        el.innerHTML = `Data updated <time datetime="${at.toISOString()}" title="${escapeHtml(at.toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'}))}">${agoText(Date.now() - UPDATED_AT)}</time>`;
+        el.innerHTML = `Data last changed <time datetime="${at.toISOString()}" title="${escapeHtml(at.toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'}))}">${agoText(Date.now() - UPDATED_AT)}</time>`;
         el.hidden = false;
       };
       paint();
@@ -344,7 +345,7 @@
     function exportLeaderboardCSV(board) {
       const rows = [['Rank', 'Player', 'Points', 'Wins', 'Podiums', 'AvgPlacement', 'EditionsPlayed']];
       board.forEach(p => rows.push([p.rank, p.name, p.points, p.wins, p.podiums, p.avgPlacement ? p.avgPlacement.toFixed(2) : '', p.played]));
-      const csv = rows.map(r => r.join(',')).join('\n');
+      const csv = rows.map(r => r.map(v => /[",\r\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n');
       const blob = new Blob([csv], {type: 'text/csv'});
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a'); a.href = url; a.download = 'speedtas_leaderboard.csv'; a.click();

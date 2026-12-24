@@ -419,7 +419,7 @@
    "uses": [
     "outside"
    ],
-   "tip": "Event names must look like \"SpeedTAS S3 #4\" or \"SpeedTAS Season 3 #4\" to be recognised, and be hosted by someone in EVENT_HOSTS (scripts/lib/config.mjs; read from the \"... by <host> ·\" line); other hosts are skipped and reported. Event ids that errored (5xx, 429, 403, network) are retried on later runs; events with hidden times are re-read for 14 days after first seen (firstSeen in data/events.json)."
+   "tip": "Event names must look like \"SpeedTAS S3 #4\" or \"SpeedTAS Season 3 #4\" to be recognised, and be hosted by someone in EVENT_HOSTS (scripts/lib/config.mjs; read from the \"... by <host> ·\" line); other hosts are skipped and reported. Event ids that errored (5xx, 429, 403, network) are retried on later runs; events are re-read for 14 days after first seen (firstSeen in data/events.json), so hidden times, corrections and removed runs are picked up; the newest ids that aren't an edition are read again for a new title. An edition with a run under a host's name is held back for the sheet."
   },
   {
    "id": "p-inputs",
@@ -455,7 +455,7 @@
    "id": "p-media",
    "parent": "pipeline",
    "title": "Avatars & videos",
-   "what": "Discord pictures via the Worker (sorted so the file only changes when a picture does), the site's own 128 px copies in data/avatars/ (downloaded when a picture changes), and YouTube uploads linked to editions by title.",
+   "what": "Discord pictures via the Worker (sorted so the file only changes when a picture does), the site's own 128 px copies in data/avatars/ (downloaded when a picture changes; known players only on the Wednesday run or with --refresh-avatars), and YouTube uploads linked to editions by title.",
    "where": [
     [
      "scripts/lib/media.mjs"

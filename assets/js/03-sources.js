@@ -174,14 +174,17 @@
         if (filled && table) table.classList.remove('no-runs');
       });
     }
-    /* Every known time of a season, per edition and sheet name: {edition: {name: {time, secs, replay?, eventId?}}}.
+    /* Every known time of a season, per edition and player name as shown on the site: {edition: {name: {time, secs, replay?, eventId?}}}.
        Posted Discord times first; TAS Exchange times (with replays) win, as on the edition page. */
     const SEASON_TIMES = {};
     function seasonTimes(seasonKey) {
       const key = (GAME === 'tm20' ? 'tm20:' : '') + seasonKey;
       if (SEASON_TIMES[key]) return SEASON_TIMES[key];
       return SEASON_TIMES[key] = Promise.all([GAME === 'tmnf' ? postedTimes() : {}, hasEvents(seasonKey) ? repoEvents() : null]).then(([posted, events]) => {
-        const out = {}, put = (ed, name, en) => {const secs = parseTimeSeconds(en.time); if (secs == null || !name) return; (out[ed] = out[ed] || {})[name] = {...en, secs};};
+        /* TM2020 pages show merged spellings ("Elliot" for the sheet's "eliot"), so the times go under those names. */
+        const shown = {};
+        if (GAME === 'tm20') ((DATA.tm20 || {}).players || []).forEach(n => {shown[playerKey(n)] = n;});
+        const out = {}, put = (ed, raw, en) => {const name = shown[playerKey(raw)] || raw;const secs = parseTimeSeconds(en.time); if (secs == null || !name) return; (out[ed] = out[ed] || {})[name] = {...en, secs};};
         Object.entries((posted || {})[seasonKey] || {}).forEach(([ed, byName]) => Object.entries(byName).forEach(([name, time]) => put(ed, name, {time})));
         Object.entries(((events || {})[eventKeyFor(seasonKey)]) || {}).forEach(([ed, ev]) => (ev.results || []).forEach(r => {if (r.player) put(ed, r.player, {time: r.time, replay: r.replay, eventId: ev.id});}));
         return out;
@@ -274,13 +277,14 @@
     let MAPS_PROMISE = null;
     const repoMaps = () => MAPS_PROMISE || (MAPS_PROMISE = fetch('data/maps.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : {}).catch(() => ({})));
     const mapKeyFor = seasonKey => GAME === 'tm20' ? 'tm20' : seasonKey;
-    const fmtMs = ms => {if (ms == null) return '—'; const s = ms / 1000, m = Math.floor(s / 60); return m ? `${m}:${(s - m * 60).toFixed(2).padStart(5, '0')}` : s.toFixed(2);};
+    const fmtMs = ms => {if (ms == null) return '—'; const s = Math.floor(ms / 10) / 100, m = Math.floor(s / 60); return m ? `${m}:${(s - m * 60).toFixed(2).padStart(5, '0')}` : s.toFixed(2);};
     const mapThumb = map => map.thumbFile || map.thumbUrl || (numId(map.tmx) && map.thumb ? `https://tmnf.exchange/trackshow/${numId(map.tmx)}/image/1` : ''); // thumbFile = copy saved in the repo by the Action
     const mapLink = map => numId(map.tmx) ? `https://tmnf.exchange/trackshow/${numId(map.tmx)}` : (map.tas && numId(map.tas.track) ? `https://tmtas.exchange/trackshow/${numId(map.tas.track)}?exchange=tm2020` : '');
-    /* How far one hour got: 0% = author time, 100% = the all-time TAS record. */
+    /* How far one hour got: 0% = author time, 100% = the all-time TAS record. TM2020 records are in milliseconds but
+       results only in hundredths (cut, not rounded), so the record is cut the same way before comparing. */
     function recordProgress(map, winnerSecs) {
       if (!map || !map.tas || !map.authorTime || winnerSecs == null) return null;
-      const at = map.authorTime / 1000, rec = map.tas.time / 1000;
+      const at = map.authorTime / 1000, rec = Math.floor(map.tas.time / 10) / 100;
       if (winnerSecs <= rec + 0.0005) return {pct: 100, beat: winnerSecs < rec - 0.0005, equal: Math.abs(winnerSecs - rec) <= 0.0005};
       if (at - rec <= 0.0005) return null;
       return {pct: Math.max(0, Math.min(100, (at - winnerSecs) / (at - rec) * 100))};

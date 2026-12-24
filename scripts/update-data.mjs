@@ -3,6 +3,7 @@
 //   node scripts/update-data.mjs            fetch sheets + TAS Exchange events, write data/
 //   node scripts/update-data.mjs --sheets   sheets only
 //   node scripts/update-data.mjs --selftest parse the built-in samples, write nothing
+//   node scripts/update-data.mjs --refresh-avatars look up every Discord picture again (otherwise only new players')
 //   node scripts/update-data.mjs --trust-decoder   accept a changed TM2020 decoder from TAS Exchange (see inputs.mjs)
 //
 // What it does:
@@ -28,12 +29,12 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { OUT, REPORT, cleanText, get, readJson, retryAfterMs, safeName, writeJson, writeJsonIfChanged } from './lib/common.mjs';
 import { AUTO_IMPORT, EVENT_SETS, MAP_PACKS, MAP_SEARCH, SHEETS } from './lib/config.mjs';
-import { extractHost, extractTitle, migrateEventState, parseEventResults, updateEvents, wantsResults } from './lib/events.mjs';
+import { extractHost, extractTitle, migrateEventState, parseEventPage, parseEventResults, updateEvents, wantsResults } from './lib/events.mjs';
 import { datasetChanges, expectedEditions, guardDataset, readSchedule, writeReport } from './lib/guard.mjs';
 import { checkDecoder, inputsToScript, saveInputs, tm2020Decoder, validTm2020Script, writeInputsIndex } from './lib/inputs.mjs';
 import { byExpectedAuthor, editionFromMapName, fetchPack, saveThumbs, searchTracks, updateMaps } from './lib/maps.mjs';
 import { AVATAR_MAX_BYTES, avatarHash, relinkVideos, saveAvatarFiles, updateAvatars, updateVideos, videoEdition } from './lib/media.mjs';
-import { autoImport, learnAliases, resolveName } from './lib/names.mjs';
+import { autoImport, learnAliases, resolveName, toSeconds } from './lib/names.mjs';
 import { GVIZ_CALLBACK, buildDatasetFromGrid, fetchSheet, parseCsvGrid, parseGvizText } from './lib/sheets.mjs';
 
 async function main() {
@@ -63,12 +64,14 @@ async function main() {
   // 2. TAS Exchange events.
   const events = await readJson(`${OUT}/events.json`, {});
   delete events.updatedAt;
+  let stuck = [];
   const eventsBefore = JSON.parse(JSON.stringify(events));
   if (!process.argv.includes('--sheets')) {
     const state = await readJson(`${OUT}/events_state.json`, { titles: {} });
     state.pages = {};
     try {
-      const requests = await updateEvents(state, events);
+      const read = await updateEvents(state, events), requests = read.requests;
+      stuck = read.stuck;
       await writeJson(`${OUT}/events_state.json`, state);
       console.log(`events: ${Object.entries(events).map(([k, v]) => `${k} ${Object.keys(v).length}`).join(', ')} (${requests} TAS Exchange requests)`);
     } catch (err) {
@@ -83,11 +86,16 @@ async function main() {
   const namesFor = (key) => [...new Set((key === 'tm20' ? ['tm20'] : [key, 's3', 's2', 's1']).flatMap((k) => (datasets[k] ? datasets[k].players : [])))];
   for (const [set, key] of Object.entries(AUTO_IMPORT)) {
     if (!datasets[key]) continue;
-    const { data, added, unknown, ties } = autoImport(datasets[key], events[set], aliases, namesFor(key));
+    const { data, added, unknown, ties, held } = autoImport(datasets[key], events[set], aliases, namesFor(key));
     datasets[key] = data;
     if (added.length) console.log(`${key}: auto-imported edition(s) ${added.join(', ')} from TAS Exchange` + (unknown.length ? ` (new or unrecognised names: ${unknown.join(', ')})` : ''));
-    if (ties.length) REPORT.warnings.push(`${key}: equal times share a place until the sheet has the edition; check the precise time (in game or TAS Exchange's precise time checker) and fill in the sheet: ${ties.map(safeName).join('; ')}.`);
-    if (unknown.length) REPORT.warnings.push(`${key}: TAS Exchange names not matched to a sheet player (shown as typed until the sheet has them): ${unknown.map(safeName).join(', ')}.`);
+    if (held.length) REPORT.attention.push(`${key}: not added yet, because a run is under a host's name and may belong to another player: ${held.map(safeName).join('; ')}. Fill in the edition in the sheet.`);
+    if (ties.length) REPORT.attention.push(`${key}: equal times share a place until the sheet has the edition; check the precise time (in game or TAS Exchange's precise time checker) and fill in the sheet: ${ties.map(safeName).join('; ')}.`);
+    if (unknown.length) REPORT.attention.push(`${key}: TAS Exchange names not matched to a sheet player (shown as typed until the sheet has them): ${unknown.map(safeName).join(', ')}.`);
+  }
+  for (const { set, ed, id } of stuck) {
+    const d = datasets[AUTO_IMPORT[set]];
+    if (d && !d.editions.some((e) => e.edition === ed)) REPORT.attention.push(`${set} #${ed} still has no results (TAS Exchange event ${id} shows no times). Make the times public or fill in the sheet.`);
   }
   // Each event result gets the sheet name it belongs to ("player"), so the site can match times, replays and inputs.
   for (const [set, evs] of Object.entries(events)) {
@@ -150,7 +158,7 @@ async function main() {
   // 6. Discord avatars (one Worker pass per run instead of one per visitor).
   try {
     const prevAvatars = await readJson(`${OUT}/avatars.json`, {});
-    const av = await updateAvatars(prevAvatars);
+    const av = await updateAvatars(prevAvatars, { refresh: process.argv.includes('--refresh-avatars') });
     const { updatedAt, ...prevComparable } = prevAvatars;
     // The site's own copies (data/avatars/<id>.webp). Trouble here never fails the run: the old files stay.
     let local = prevAvatars.local || {};
@@ -193,6 +201,9 @@ function selftest() {
   assert(extractTitle(html) === 'SpeedTAS S3 #4', 'title');
   const r = parseEventResults(html);
   assert(r.length === 1 && r[0].entrant === 'Sneak' && r[0].time === '41.23', 'results');
+  const hiddenRows = '<tr><td>749</td><td>Hidden</td><td>7 February 2030 at 18:31</td></tr>';
+  assert(parseEventPage(hiddenRows).results.length === 0 && parseEventPage(hiddenRows + html).hidden === 2 && parseEventPage(hiddenRows + html).results.length === 1, 'hidden rows are not results');
+  assert(toSeconds('41.23') === 41.23 && toSeconds('1:02.50') === 62.5 && toSeconds('6:34:35.87') > 23675 && toSeconds('7 February') === null && toSeconds('Hidden') === null, 'times');
   assert(EVENT_SETS.s3.test('SpeedTAS S3 #4') && !EVENT_SETS.s3.test('SpeedTAS S30 #4') && EVENT_SETS.s2.test('SpeedTAS Season2 #30') && !EVENT_SETS.s3.test('SpeedTAS Season2 #30'), 'patterns');
   const row = '<tr><td>#1</td><td><a href="/profile/Rio">Rio</a></td><td>20.43</td><td>-</td><td>21 Nov</td><td><a href="/events/263/replays/2004/download" download>x</a></td></tr>';
   assert(parseEventResults(row)[0].replay === 2004, 'replay id');
@@ -206,6 +217,12 @@ function selftest() {
   assert(imp.added[0] === '1' && imp.data.editions[0].results.Rio === 1 && imp.data.editions[0].results.Midnight === 1 && imp.data.editions[0].results.NewGuy === 3 && imp.data.editions[0].auto, 'auto import (ties share a place)');
   assert(imp.ties.length === 1 && imp.ties[0] === '#1 Rio and Midnight (9.10)', 'auto import lists ties');
   assert(autoImport({ editions: [{ edition: '1', results: { X: 1 } }], players: ['X'] }, evs.s3, al, ['X']).added.length === 0, 'sheet wins');
+  const run = (entrant, time) => ({ entrant, time }), importOf = (results, extra = {}) => autoImport({ editions: [], players: [] }, { '1': { results, ...extra } }, al, ['Rio', 'Sneak', 'Thoman']);
+  const host = importOf([run('Rio', '17.25'), run('Kristiano', '17.49'), run('Sneak', '17.94')]);
+  assert(!host.added.length && host.held.length === 1 && /^#1 \(Kristiano, 17\.49\)$/.test(host.held[0]), "auto import: a run under the host's name holds the edition back");
+  const twice = importOf([run('Rio', '10.00'), run('Rio', '10.10'), run('Sneak', '10.20'), run('Thoman (late upload)', '10.30'), run('New (late upload)', '10.40')]);
+  assert(JSON.stringify(twice.data.editions[0].results) === '{"Rio":1,"Sneak":2,"Thoman":3,"New":4}' && twice.unknown.join() === 'New', 'auto import: double entries and "(late upload)"');
+  assert(!importOf([run('Rio', '10.00'), run('Sneak', '10.20')], { hidden: true }).added.length, 'auto import: waits while some times are hidden');
   assert(editionFromMapName('SpeedTAS 2 #7') === '7' && editionFromMapName('SpeedTAS nº12') === '12' && editionFromMapName('SpeedTAS n43') === '43' && editionFromMapName('SpeedTAS nº4 Mini_Trial') === '4' && editionFromMapName(' SpeedTAS GS Edition') === null && editionFromMapName('SpeedTAS #100') === '100', 'map names');
   assert(JSON.stringify(videoEdition('SpeedTAS 2 #26', '2026-11-01')) === '{"set":"s2","ed":"26"}', 'video title s2');
   assert(JSON.stringify(videoEdition('SpeedTAS Season 3 #4 | Results')) === '{"set":"s3","ed":"4"}', 'video title season 3');
@@ -222,6 +239,7 @@ function selftest() {
   assert(!guardDataset('s3', { editions: [], players: [] }, prevS2).take, 'guard: empty sheet');
   assert(guardDataset('s3', { editions: [{ edition: '1', results: { A: 1 } }], players: ['A'] }, { editions: [{ edition: '1', results: { A: 1 }, auto: true }, { edition: '2', results: { A: 1 }, auto: true }], players: ['A'] }).take, 'guard: auto editions may go');
   assert(guardDataset('s3', { editions: [{ edition: '1', results: { A: 0 } }], players: ['A'] }, null).warnings.length === 2, 'guard: bad placement warnings');
+  assert(!guardDataset('s3', { editions: [{ edition: '1', results: { A: 1 } }, { edition: '1', results: { A: 1 } }], players: ['A'] }, null).take, 'guard: an edition typed twice');
   assert(datasetChanges('s3', prevS2, { editions: [...prevS2.editions, { edition: '3', results: { B: 1 } }], players: ['A', 'B'] }).join('|') === 's3 #3 added|s3 new player: `B`', 'changes');
   assert(MAP_SEARCH.s3.name.test('SpeedTAS 3 #4') && MAP_SEARCH.s3.name.test('SpeedTAS S3 #12') && !MAP_SEARCH.s3.name.test('SpeedTAS 2 #3') && !MAP_SEARCH.s3.name.test('SpeedTAS 30 #3'), 'S3 map names');
   const sched = readSchedule(`s3: {label: 'Season 3', short: 'S3', bestOf: 9, editions: 12, start: '2030-01-05'}\n const SCHEDULE_BREAKS = ['2030-01-19'];\n const EDITION_HOUR_LISBON = 18;`);
@@ -263,7 +281,9 @@ async function selftestRobot() {
     const old = { s2: { '13': { id: 55, title: 'SpeedTAS Season2 #13', results: [], checks: 4 }, '1': { id: 40, title: 'x', results: [{ pos: 1 }], checks: 1 } } };
     migrateEventState(old, now);
     assert(old.s2['13'].firstSeen === '2026-12-17' && !('checks' in old.s2['13']) && !('checks' in old.s2['1']) && !old.s2['1'].firstSeen, 'migrate checks');
-    assert(wantsResults({ results: [], firstSeen: '2026-12-04' }, now) && !wantsResults({ results: [], firstSeen: '2026-12-02' }, now) && !wantsResults({ results: [{}] }, now), 'retry window');
+    assert(wantsResults({ results: [], firstSeen: '2026-12-04' }, now) && !wantsResults({ results: [], firstSeen: '2026-12-02' }, now) && !wantsResults({ results: [{}] }, now) && wantsResults({ results: [{}], firstSeen: '2026-12-10' }, now), 'retry window');
+    const junk = migrateEventState({ s2: { '5': { id: 45, results: [{ pos: 749, entrant: 'Hidden', time: '7 February 2026 at 19:01' }], replaysChecked: true } } }, now).s2['5'];
+    assert(!junk.results.length && junk.firstSeen === '2026-12-17' && wantsResults(junk, now), 'migrate stored "Hidden" rows');
 
     // Event scan: errors (5xx, 403, network) are remembered and retried; ids are only passed when they answered 200/404.
     const page = (title, rows = '') => `<title>${title} | TMTAS Exchange</title><table>${rows}</table>`;
@@ -275,11 +295,29 @@ async function selftestRobot() {
     site[300] = page('SpeedTAS S3 #1', row);
     await updateEvents(state, events, { fetchPage, now });
     assert(state.retry[301] === 1 && state.retry[303] === 1 && state.titles[302] === 'SpeedTAS S3 #2' && !state.titles[301], 'scan: errored ids remembered');
-    assert(events.s3['1'].results.length === 2 && !events.s3['1'].firstSeen && events.s3['2'].results.length === 2, 'scan: hidden results re-read');
+    assert(events.s3['1'].results.length === 2 && events.s3['2'].results.length === 2, 'scan: hidden results re-read');
     site = { 300: site[300], 301: page('SpeedTAS S3 #3', row), 302: site[302], 303: undefined };
     state.pages = {};
     await updateEvents(state, events, { fetchPage, now });
     assert(state.titles[301] === 'SpeedTAS S3 #3' && !Object.keys(state.retry).length && events.s3['3'].id === 301, 'scan: retried ids picked up');
+    // Corrections: a recent event is read again; a removed run goes, a board hidden again keeps its results; a draft
+    // event that gets its real title later is found; an event that never shows times is reported.
+    const row3 = (p, n, t) => `<tr><td>#${p}</td><td>${n}</td><td>${t}</td></tr>`;
+    site = { 400: page('SpeedTAS S3 #7', row3(1, 'Cheat', '9.00') + row3(2, 'Rio', '10.00')), 401: page('Draft') };
+    const fixState = { titles: { 399: 'old' }, pages: {} }, fixEvents = {};
+    const scan = async (at = now) => { fixState.pages = {}; return updateEvents(fixState, fixEvents, { fetchPage, now: at }); };
+    await scan();
+    site = { 400: page('SpeedTAS S3 #7', row3(1, 'Rio', '10.00') + row3(2, 'Sneak', '10.50')), 401: page('SpeedTAS S3 #8', row3(1, 'Hidden', '7 February 2030 at 18:31')) };
+    await scan();
+    assert(fixEvents.s3['7'].results.map((r) => r.entrant).join() === 'Rio,Sneak', 'scan: corrected results are picked up');
+    assert(fixEvents.s3['8'].id === 401 && fixEvents.s3['8'].hidden && !fixEvents.s3['8'].results.length, 'scan: renamed event found, hidden times waited for');
+    site[400] = page('SpeedTAS S3 #7', row3(1, 'Hidden', '7 February 2030 at 18:31'));
+    assert(!(await scan()).stuck.length && fixEvents.s3['7'].results.length === 2 && !fixEvents.s3['7'].hidden, 'scan: a board hidden again keeps its results');
+    const late = await scan(new Date('2026-12-26T12:00:00Z'));
+    assert(late.stuck.length === 1 && late.stuck[0].ed === '8', 'scan: an event without results for long is reported');
+    site[401] = page('SpeedTAS S3 #8', row);
+    await scan();
+    assert(fixEvents.s3['8'].results.length === 2 && !fixEvents.s3['8'].hidden, 'scan: hidden times read once public');
     // Event hosts: only EVENT_HOSTS feed standings; a foreign host is skipped (and stays skipped), a missing host line is kept.
     const hosted = (title, host, rows = row) => `<title>${title} | TMTAS Exchange</title><h1>${title}</h1><p>${title} by <a href="/users/1">${host}</a> · TMNF / TMUF</p><table>${rows}</table>`;
     assert(extractHost(hosted('SpeedTAS Season2 #45', 'Kristiano')) === 'Kristiano' && extractHost(page('SpeedTAS S3 #1')) === '', 'host: parsed');
@@ -290,10 +328,14 @@ async function selftestRobot() {
     await updateEvents(hostState, hostEvents, { fetchPage, now });
     assert(hostEvents.s3['4'].id === 310, 'host: allowed host, case ignored');
     assert(hostEvents.s3['5'].id === 311 && hostState.hosts[312] === 'Imposter' && REPORT.warnings.some((w) => /event 312 `SpeedTAS S3 #5` is hosted by `Imposter`.*EVENT_HOSTS/.test(w)), 'host: foreign host skipped');
-    assert(hostEvents.s3['6'].id === 313 && REPORT.warnings.some((w) => /no "by <host> ·" line.*313/.test(w)) && hostEvents.s3['9'].id === 200, 'host: missing host kept, stored events kept');
+    assert(hostEvents.s3['6'].id === 313 && REPORT.attention.some((w) => /no "by <host> ·" line.*313/.test(w)) && hostEvents.s3['9'].id === 200, 'host: missing host kept, stored events kept');
     hostState.pages = {}; REPORT.warnings = [];
     await updateEvents(hostState, hostEvents, { fetchPage, now });
     assert(hostEvents.s3['5'].id === 311 && !REPORT.warnings.some((w) => /Imposter/.test(w)), 'host: skipped event stays skipped');
+    REPORT.attention = [];
+    site[314] = hosted('SpeedTAS S3 #10', 'Imposter'); hostState.pages = {};
+    await updateEvents(hostState, hostEvents, { fetchPage, now });
+    assert(!hostEvents.s3['10'] && REPORT.attention.some((w) => /event 314 .*Imposter/.test(w)), 'host: a new edition by someone else asks for a look');
     const refused = async () => ({ error: 403 });
     let threw = '';
     await updateEvents({ titles: { 300: 'x' }, pages: {} }, {}, { fetchPage: refused, now }).catch((e) => { threw = e.message; });
@@ -309,6 +351,14 @@ async function selftestRobot() {
     const tm20 = await updateMaps({}, { fetchTas: async () => [{ tmx_exchange: 'tm2020', track_name: 'SpeedTAS #5', track_author: 'someone' }, { tmx_exchange: 'tm2020', track_name: 'SpeedTAS #5', track_author: 'kristiano55', tas_time: '1.00', track_id: 8 }], fetchPackFn: async () => [] });
     assert(tm20.tm20['5'].tas.track === 8 && tm20.tm20['5'].authors[0] === 'kristiano55', 'maps: TM2020 author filter');
     assert(byExpectedAuthor(['Kristian55'], ['kristian55']) && !byExpectedAuthor(['x'], ['kristian55']) && byExpectedAuthor([], null), 'author match');
+    globalThis.fetch = realFetch;
+
+    // Discord pictures: known players keep theirs except in the weekly refresh; new players are looked up.
+    globalThis.fetch = async (url) => reply(200, {}, JSON.stringify(/\/players$/.test(url) ? { players: { Rio: '111111111111111111', New: '222222222222222222' } }
+      : { avatars: Object.fromEntries(decodeURIComponent(url.split('ids=')[1]).split(',').map((id) => [id, 'fresh'])) }));
+    const known = { avatars: { '111111111111111111': 'kept' } };
+    assert(JSON.stringify((await updateAvatars(known, { refresh: false })).avatars) === '{"111111111111111111":"kept","222222222222222222":"fresh"}', 'avatars: only new players between refreshes');
+    assert((await updateAvatars(known)).avatars['111111111111111111'] === 'fresh', 'avatars: weekly refresh');
     globalThis.fetch = realFetch;
 
     // Avatar files: downloaded when the hash changed or the file is missing; a failure keeps the old copy; >200 KB
@@ -357,6 +407,9 @@ async function selftestRobot() {
     assert(safeName('@everyone [x](y) <b>`') === '`everyone x(y) b`', 'safe names');
     // Link previews: no emoji, and "$" in a name survives the meta tag update.
     const og = await import('./og-image.mjs');
+    // The preview picture scores like the site: same points table (assets/js/01-config.js).
+    const sitePoints = Object.fromEntries([...(await readFile('assets/js/01-config.js', 'utf8')).match(/TMNF_POINTS = \{([^}]*)\}/)[1].matchAll(/(\d+):\s*(\d+)/g)].map((m) => [m[1], +m[2]]));
+    assert(JSON.stringify(sitePoints) === JSON.stringify(og.POINTS), 'points table: site and preview picture agree');
     const st = (eds) => og.standings({ players: [], editions: eds.map((results, i) => ({ edition: String(i + 1), results })) }, null).map((p) => `${p.name}${p.points}`).join();
     assert(st([{ Y: 2, X: 1 }, { Y: 3, X: 6 }]) === 'X13,Y13', 'season tie-break: more wins first');
     assert(st([{ B: 3, A: 2 }, { B: 4, A: 2 }, { B: 6 }]) === 'A14,B14', 'season tie-break: then more 2nds');

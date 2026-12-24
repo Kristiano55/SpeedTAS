@@ -103,12 +103,16 @@ textarea#output{height:340px;font-family:'JetBrains Mono',monospace;font-size:12
         <input id="cfgWorkerBase" data-cfg="workerBase">
       </div>
       <div>
-        <label for="cfgSheetId">Main Google Sheet ID (Players tab, TMNF Editions)</label>
+        <label for="cfgSheetId">Google Sheet ID with the Players tab</label>
         <input id="cfgSheetId" data-cfg="sheetId">
       </div>
       <div>
         <label for="cfgPlayersTab">Players tab name</label>
         <input id="cfgPlayersTab" data-cfg="playersTab">
+      </div>
+      <div>
+        <label for="cfgPlacementsSheetId">TMNF placements Google Sheet ID (Season 3)</label>
+        <input id="cfgPlacementsSheetId" data-cfg="placementsSheetId">
       </div>
       <div>
         <label for="cfgPlacementsTab">TMNF placements tab name</label>
@@ -144,12 +148,12 @@ textarea#output{height:340px;font-family:'JetBrains Mono',monospace;font-size:12
       </div>
     </div>
     <div class="hint" style="padding-bottom:6px">
-      TMNF placements come from the main sheet; TM2020 placements come from the Worker (<code>/data?season=tm20</code>),
+      TMNF placements come from the Season 3 sheet; TM2020 placements come from the Worker (<code>/data?season=tm20</code>),
       which already knows the TM2020 sheet. Discord IDs come from the shared Players tab for both games &mdash;
       spellings like "eliot"/"Elliot" or "QQ_kewkew"/"QQ" are matched automatically.
     </div>
     <div class="hint" style="padding-bottom:12px">
-      The TMTAS Exchange event is found automatically from its title ("SpeedTAS Season2 #30", "SpeedTAS TM20 #5").
+      The TMTAS Exchange event is found automatically from its title ("SpeedTAS S3 #4" or "SpeedTAS Season 3 #4", "SpeedTAS TM20 #5").
       If it can't be found you can type the event ID in the field next to the edition.
       For times, an optional Players-tab column with "TMX", "Exchange" or "Alias" in the header can hold a player's
       exchange username when it's very different from their sheet name.
@@ -199,10 +203,11 @@ const DEFAULTS = {
   workerBase: 'https://speedtas-api.kristianogeorgiev652.workers.dev',
   sheetId: '1g7M1IWvDlqmUkUWB6oSX-HKf7tCpAmaQK_nvNGBEppw',
   playersTab: 'Players',
+  placementsSheetId: '1Ylmj87seG1TF7ZRlnx8puwTFt39tAKdPF0JEpfhcTOc', // Season 3; the Players tab stays in the Season 2 sheet above
   placementsTab: 'Editions',
   role_tmnf: '1378340597223653517',
   role_tm20: '1378340597223653517',
-  pattern_tmnf: 'SpeedTAS Season2',
+  pattern_tmnf: 'SpeedTAS (Season ?3|S3)\\b',
   pattern_tm20: 'SpeedTAS TM20',
   name_tmnf: 'SpeedTAS',
   name_tm20: 'SpeedTAS TM2020'
@@ -211,7 +216,7 @@ const SETTINGS_KEY = 'speedtas_results_generator_cfg';
 const GAME_KEY = 'speedtas_results_generator_game';
 
 /* Same as the dashboard: tmtas.exchange event IDs scan range per game, plus known events that always win. */
-const EVENT_ID_RANGE = {tmnf: [40, 300], tm20: [200, 600]};
+const EVENT_ID_RANGE = {tmnf: [260, 860], tm20: [200, 600]};
 const EVENT_ID_OVERRIDES = {tmnf: {}, tm20: {'1': 229, '2': 240, '3': 251, '4': 258}};
 /* Hosts sometimes upload a competitor's run under their own name (see matchEntrants). */
 const EVENT_HOSTS = {tmnf: ['Kristiano'], tm20: ['Kristiano']};
@@ -223,6 +228,7 @@ let currentEvent = null;
 function loadSettings(){
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') || {}; } catch(e){}
+  if(saved.pattern_tmnf === 'SpeedTAS Season2') delete saved.pattern_tmnf; // saved during Season 2: use the current season
   document.querySelectorAll('[data-cfg]').forEach(inp=>{
     const k = inp.dataset.cfg;
     inp.value = saved[k] != null && saved[k] !== '' ? saved[k] : DEFAULTS[k];
@@ -241,6 +247,7 @@ function cfg(){
     workerBase: v('workerBase').replace(/\/+$/,''),
     sheetId: v('sheetId'),
     playersTab: v('playersTab'),
+    placementsSheetId: v('placementsSheetId'),
     placementsTab: v('placementsTab'),
     roleId: (document.querySelector(`[data-cfg="role_${GAME}"]`).value || '').trim(), // blank = no ping
     pattern: v('pattern_' + GAME),
@@ -397,7 +404,7 @@ function playerKey(name){
 }
 function oneLetterApart(a, b){
   if (a === b) return true;
-  if (Math.abs(a.length - b.length) > 1) return false;
+  if (Math.min(a.length, b.length) < 4 || Math.abs(a.length - b.length) > 1) return false;
   let i = 0, j = 0, edits = 0;
   while (i < a.length && j < b.length) {if (a[i] === b[j]) {i++; j++;} else if (++edits > 1) return false; else if (a.length > b.length) i++; else if (b.length > a.length) j++; else {i++; j++;} }
   return true;
@@ -527,11 +534,11 @@ async function loadPlacements(c, editionNum){
   };
   if(GAME==='tm20') return retryAsync(()=>fromWorker('tm20'));
   try {
-    const rows = await retryAsync(()=>fetchSheetCSV(c.sheetId, c.placementsTab));
+    const rows = await retryAsync(()=>fetchSheetCSV(c.placementsSheetId, c.placementsTab));
     return parsePivot(rows)[editionNum] || {};
   } catch(err){
     console.warn('[SpeedTAS] sheet read failed, trying the Worker', err);
-    return retryAsync(()=>fromWorker('s2'));
+    return retryAsync(()=>fromWorker('s3'));
   }
 }
 
@@ -634,7 +641,7 @@ async function generate(){
   const game = GAME;
   const editionNum = parseInt(document.getElementById('editionNum').value,10);
   if(!editionNum){ setStatus('Enter a valid edition number.','err'); return; }
-  if(!c.workerBase || (game==='tmnf' && !c.sheetId)){ setStatus('Worker URL / Sheet ID missing in advanced settings.','err'); return; }
+  if(!c.workerBase || (game==='tmnf' && !c.placementsSheetId)){ setStatus('Worker URL / Sheet ID missing in advanced settings.','err'); return; }
 
   const btn = document.getElementById('genBtn');
   btn.disabled = true;

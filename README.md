@@ -62,7 +62,12 @@ from the repo the Action runs in.
   - **Quiet:** a file is only rewritten when its content changes, so runs without news make no commit. Commit messages
     say what changed ("data: s3 #4 added; s3 times for #4").
   - **Alerts:** any problem (a source down, refused sheet data, a Saturday edition still without results the next day,
-    a failed site check) opens a GitHub issue labelled `data-update` (GitHub emails you). The next clean run closes it.
+    a failed site check) opens a GitHub issue labelled `data-update` (GitHub emails you). So does anything you have to look
+    at: a tie, an unknown name, an edition held back, an event by another host. A new comment comes only when the list
+    changes, and the next clean run closes the issue.
+  - **Auto-import:** a finished edition is added from TAS Exchange before it's in the sheet, except when a run is under a
+    host's name (it may be another player's: fill in the sheet) or some times are still hidden. Events are read again for
+    14 days, so corrected or removed runs are picked up.
   - **Season 3 maps** are found on TMX by name ("SpeedTAS 3 #4"); no pack id needed.
   - **Inputs:** TMNF runs are saved as TMInterface scripts (`data/inputs/<replay>.txt`). TM2020 runs are saved in
     the TM2020 TAS format with the seed (`data/inputs/tm20/<replay>.txt`), decoded from the event's replay download

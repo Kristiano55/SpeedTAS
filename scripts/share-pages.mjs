@@ -161,7 +161,7 @@ function editionCard(e, s, theme) {
         <div style="font-size:24px;color:var(--muted);margin:10px 0 16px">${e.map ? `${esc(e.map.name)}${e.map.authors.length ? ' · by ' + esc(e.map.authors.join(', ')) : ''} · ` : ''}${e.field} racers</div>
         ${e.podium.map(row).join('')}
       </div>
-      ${e.map && e.map.thumb ? `<div style="flex:none;width:360px;height:360px;border-radius:10px;overflow:hidden;border:2px solid var(--border)"><img src="${esc(e.map.thumb)}" alt="" onerror="this.parentNode.remove()" style="width:100%;height:100%;object-fit:cover"></div>` : ''}
+      ${e.map && e.map.thumb ? `<div style="flex:none;width:360px;height:360px;border-radius:10px;overflow:hidden;border:2px solid var(--border)"><img src="${esc(e.map.thumb)}" alt="" data-onerror="parent" style="width:100%;height:100%;object-fit:cover"></div>` : ''}
     </div>`, theme);
 }
 function seasonCard(s, theme) {

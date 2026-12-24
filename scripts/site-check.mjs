@@ -145,6 +145,10 @@ try {
   check((await srStatus(d)) === 'Sorted by wins, highest first', `sorting is announced ("${await srStatus(d)}")`);
   await d.keyboard.press('Enter'); await d.waitForTimeout(400);
   check((await srStatus(d)) === 'Sorted by wins, lowest first', `sorting again by keyboard is announced ("${await srStatus(d)}")`);
+  await d.click('#leaderboardTable th[data-key="name"]'); await d.waitForTimeout(400);
+  check((await srStatus(d)) === 'Sorted by player name, A to Z', `first click on Player sorts A to Z ("${await srStatus(d)}")`);
+  await d.click('#leaderboardTable th[data-key="avgPlacement"]'); await d.waitForTimeout(400);
+  check((await srStatus(d)) === 'Sorted by average place, lowest first', `first click on average place shows the best first ("${await srStatus(d)}")`);
   await d.click('#leaderboardTable th[data-key="points"]'); await d.waitForTimeout(400); // back to the normal order for the checks below
   const rangeBtn = await d.$('[data-filter="5"]');
   if (rangeBtn) {
@@ -154,8 +158,8 @@ try {
     check(/^Showing all \d+ editions?$/.test(await srStatus(d)), `"All editions" is announced ("${await srStatus(d)}")`);
   }
   await d.mouse.move(0, 0); // leave no hover state behind for the accessibility audits below
-  /* "Data updated N ago" by the table: the home page only, from data/updated.json, exact time in <time>. */
-  check(await d.evaluate(() => { const el = document.getElementById('dataAge'), t = el && el.querySelector('time'); return !!t && !el.hidden && /^Data updated (just now|\d+ (min|h|days) ago)$/.test(el.textContent) && !isNaN(Date.parse(t.getAttribute('datetime'))) && !!t.title; }), `home says when the data was last updated ("${await d.evaluate(() => (document.getElementById('dataAge') || {}).textContent || '')}")`);
+  /* "Data last changed N ago" by the table: the home page only, from data/updated.json, exact time in <time>. */
+  check(await d.evaluate(() => { const el = document.getElementById('dataAge'), t = el && el.querySelector('time'); return !!t && !el.hidden && /^Data last changed (just now|\d+ (min|h|days) ago)$/.test(el.textContent) && !isNaN(Date.parse(t.getAttribute('datetime'))) && !!t.title; }), `home says when the data was last updated ("${await d.evaluate(() => (document.getElementById('dataAge') || {}).textContent || '')}")`);
   const routes = { '#/players': /player/i, '#/history': /history/i, '#/maps': /maps/i, '#/records': /records/i, '#/rivalries': /rival/i, '#/versus': /head/i, '#/videos': /video/i, '#/join': /join/i, '#/rules': /rules/i, '#/tm20/rules': /rules/i, '#/tm20': /TM2020/i, '#/': /standings/i };
   for (const [hash, re] of Object.entries(routes)) { await go(d, hash); check(re.test(await h1(d)), `${hash} renders ("${(await h1(d)).trim()}")`); await audit(d, hash); }
   const profile = await d.evaluate(() => (document.querySelector('#leaderboardTable tbody a') || {}).getAttribute?.('href'));
@@ -250,6 +254,17 @@ try {
   await go(d, '#/versus/s2/Sneak/Rio', 2000);
   check(await d.evaluate(() => { const first = document.querySelector('.h2h-matchups tbody td'); return !!first && first.textContent.trim() === '45'; }), 'Head2Head: latest shared editions start with the newest (#45)');
   check(await d.evaluate(() => [...document.querySelectorAll('.fighter-name a')].every((a) => a.getAttribute('href').startsWith('#/player/s2/'))), 'Head2Head player links keep the season');
+  await d.selectOption('#selB', 'Sneak');
+  check(await d.evaluate(() => document.getElementById('selA').value === 'Rio' && document.getElementById('selB').value === 'Sneak' && location.hash === '#/versus/s2/Rio/Sneak'), 'Head2Head: picking the other side\'s player swaps the two');
+  await go(d, '#/versus/s2/Sneak/Sneak', 2000);
+  check(await d.evaluate(() => document.getElementById('selA').value === 'Sneak' && document.getElementById('selB').value !== 'Sneak'), 'Head2Head never compares a player with themselves');
+  /* ---------- fixes from the 22 Dec 2026 review ---------- */
+  await go(d, '#/edition/1', 2000);
+  check(!/not found/i.test(await d.evaluate(() => main.textContent)), 'an edition link without a season opens');
+  await go(d, '#/tm20/player/s2/Elliot', 3000);
+  check(await d.evaluate(() => [...document.querySelectorAll('.history-times tr[data-tseason] .t-time')].some((c) => /^\d/.test(c.textContent))), 'TM2020 profile of a player with a merged spelling shows their times');
+  await go(d, '#/tm20/maps', 3000);
+  check(await d.evaluate(() => document.querySelectorAll('.map-tile').length > 0 && !/Faster than the all-time/.test(main.textContent)), 'TM2020 maps: a record cut to hundredths is not "beaten" by the same run');
   await go(d, '#/records/s1', 2500);
   check(await d.evaluate(() => { const l = [...document.querySelectorAll('#recordContent a[href*="/player/"]')]; return l.length > 0 && l.every((a) => a.getAttribute('href').startsWith('#/player/s1/')); }), 'record holders link to their Season 1 profile');
   if (!SIM) {
@@ -277,7 +292,7 @@ try {
     return names.indexOf('Kristiano') > -1 && names.indexOf('Kristiano') < names.indexOf('Magnus');
   }), 'equal season points: more wins ranks higher');
   check(await d.evaluate(() => !!document.querySelector('[data-table-season="s1"].active') && !document.getElementById('liveSlot')), 'season page marks its season and has no live banner');
-  check(await d.evaluate(() => !document.getElementById('dataAge')), 'season archive page has no "Data updated" line');
+  check(await d.evaluate(() => !document.getElementById('dataAge')), 'season archive page has no "Data last changed" line');
   await d.click('[data-table-season="s2"]'); await d.waitForTimeout(2000);
   check(/Season 2/i.test(await h1(d)), 'season switcher opens Season 2');
   check((await srStatus(d)) === 'Showing Season 2 standings', `season switcher is announced ("${await srStatus(d)}")`);
@@ -359,7 +374,10 @@ try {
   await x.context().route(/^https:\/\/speedtas-tm\.pages\.dev\//, (route) => route.fulfill({ contentType: 'text/html', body: '<h1>site</h1>' }));
   await x.goto(ORIGIN + '/share/s/s1/').catch(() => {}); await x.waitForTimeout(800);
   check(x.url() === 'https://speedtas-tm.pages.dev/#/standings/s1', `share page opens the season on the site (${x.url()})`);
-  await x.goto(ORIGIN + '/results_generator'); await x.waitForTimeout(800);
+  await x.goto(ORIGIN + '/results_generator');
+  await x.evaluate(() => localStorage.setItem('speedtas_results_generator_cfg', JSON.stringify({ pattern_tmnf: 'SpeedTAS Season2', role_tmnf: '42' })));
+  await x.reload(); await x.waitForTimeout(800);
+  check(await x.evaluate(() => { const c = cfg(); return new RegExp(c.pattern, 'i').test('SpeedTAS S3 #4') && c.roleId === '42' && c.placementsSheetId !== c.sheetId; }), 'results generator uses Season 3, also with settings saved during Season 2');
   check(await x.evaluate(() => !!document.getElementById('cfgWorkerBase')), 'results generator works under its Content-Security-Policy');
   check(!x.errors.length, `no script errors or CSP violations on the 404 page, share page and results generator${x.errors.length ? ': ' + x.errors.join(' | ') : ''}`);
   /* The old GitHub Pages address forwards to the same page on pages.dev, #/ part included; the test copy doesn't move. */
@@ -384,7 +402,7 @@ try {
   check(/maps/i.test(await h1(s)) && (await s.evaluate(() => location.hash)) === '#/maps/s2', `a slow season load doesn't paint over the next page ("${(await h1(s)).trim()}")`);
   check(await s.evaluate(() => document.querySelectorAll('.map-tile').length > 0), 'maps page works without events.json and times.json');
   await go(s, '#/', 2500);
-  check(await s.evaluate(() => { const el = document.getElementById('dataAge'); return !!el && el.hidden; }), 'no "Data updated" line without updated.json');
+  check(await s.evaluate(() => { const el = document.getElementById('dataAge'); return !!el && el.hidden; }), 'no "Data last changed" line without updated.json');
   check(!s.errors.length, `no script errors with slow and missing files${s.errors.length ? ': ' + s.errors.join(' | ') : ''}`);
 
   /* ---------- chart library missing ---------- */

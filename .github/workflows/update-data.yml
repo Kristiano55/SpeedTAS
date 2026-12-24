@@ -3,7 +3,7 @@ name: Update results data
 # Rebuilds data/*.json (the website reads these first) from the Google Sheets, TAS Exchange, TMX, YouTube and
 # the Discord Worker, tests the site with the new data, and only then publishes it.
 # Problems (a source down, sheet data that would lose editions, a Saturday edition with no results by Sunday,
-# a failed site check) open a GitHub issue labelled "data-update"; the next clean run closes it again.
+# a tie or an unknown name to check, a failed site check) open a GitHub issue labelled "data-update"; the next clean run closes it again.
 # Schedules only run on the default branch, so on a feature branch use "Run workflow" by hand.
 on:
   schedule:
@@ -26,6 +26,10 @@ on:
         default: false
       rebuild_share:
         description: 'Redraw every link-preview picture'
+        type: boolean
+        default: false
+      refresh_avatars:
+        description: 'Look up every Discord picture again (normally only on Wednesday)'
         type: boolean
         default: false
       trust_decoder:
@@ -63,7 +67,7 @@ jobs:
       - name: Check the parsers
         run: node scripts/update-data.mjs --selftest
       - name: Fetch sheets and events
-        run: node scripts/update-data.mjs ${{ inputs.sheets_only && '--sheets' || '' }} ${{ inputs.allow_removals && '--allow-removals' || '' }} ${{ inputs.trust_decoder && '--trust-decoder' || '' }}
+        run: node scripts/update-data.mjs ${{ inputs.sheets_only && '--sheets' || '' }} ${{ inputs.allow_removals && '--allow-removals' || '' }} ${{ inputs.trust_decoder && '--trust-decoder' || '' }} ${{ (inputs.refresh_avatars || github.event.schedule == '37 3 * * 3') && '--refresh-avatars' || '' }}
       - name: Draw the link-preview image (top 10)
         # resvg is only needed here, never by the website. A failure keeps the previous image.
         continue-on-error: true
@@ -147,8 +151,14 @@ jobs:
           [ "${{ job.status }}" = "failure" ] && problems=$((problems + 1))
           open=$(gh issue list --state open --label data-update --json number --jq '.[0].number' 2>/dev/null || true)
           if [ "$problems" -gt 0 ]; then
-            printf '\n[Run log](%s)\n' "$RUN_URL" >> run-report.md
-            if [ -n "$open" ]; then
+            # The same things as in the newest report on the issue: no new comment (and no new e-mail) every half hour.
+            sig=$(node -e "try{console.log(require('./run-report.json').signature)}catch{console.log('none')}")-${{ steps.sitecheck.outcome }}-${{ job.status }}
+            printf '\n[Run log](%s)\n\n<!-- report:%s -->\n' "$RUN_URL" "$sig" >> run-report.md
+            last=""
+            [ -n "$open" ] && last=$(gh issue view "$open" --json body,comments --jq '[.body, .comments[].body] | map(capture("<!-- report:(?<s>[^ ]+) -->").s) | last // ""' 2>/dev/null || true)
+            if [ -n "$open" ] && [ "$last" = "$sig" ]; then
+              echo "Issue #$open already says this."
+            elif [ -n "$open" ]; then
               gh issue comment "$open" --body-file run-report.md
             else
               gh label create data-update --color d73a4a --description "Problems found by the data update" 2>/dev/null || true

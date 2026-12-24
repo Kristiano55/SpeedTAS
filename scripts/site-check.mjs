@@ -273,6 +273,8 @@ try {
   }), 'all-time order, points, wins and races are the same in the directory, profiles, records and Head2Head');
   await go(d, '#/player/s2/Magnus', 2000);
   check(await d.evaluate(() => /17\.58/.test((document.querySelector('tr[data-ted="22"] .t-time') || {}).textContent || '')), "a run the host uploaded counts for its player on the profile (Magnus, Season 2 #22)");
+  await go(d, '#/player/s2/Midnight', 2000);
+  check(await d.evaluate(() => { const t = document.querySelector('tr[data-ted="45"]'); return /14\.54/.test(t.textContent) && /\+0\.00/.test(t.querySelector('.t-gap').textContent); }), 'second place on the winner\'s hundredth is not called the winner (Midnight, Season 2 #45)');
   /* ---------- fixes from the 22 Dec 2026 review ---------- */
   await go(d, '#/edition/1', 2000);
   check(!/not found/i.test(await d.evaluate(() => main.textContent)), 'an edition link without a season opens');

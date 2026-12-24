@@ -137,8 +137,8 @@ Good to know: Inputs come from data/inputs/ (TMNF) or data/inputs/tm20/ (TM2020)
   - `paintRuns` 161
   - `seasonTimes` 182 — times per edition
   - `fillHistoryTimes` 201
-  - `openInputs` 220 — Inputs panel
-  - `attachEditionEvent` 243 — TAS Exchange link and runs on an edition
+  - `openInputs` 221 — Inputs panel
+  - `attachEditionEvent` 244 — TAS Exchange link and runs on an edition
 
 Uses: Data files
 Used by: History & editions, Records & rivalries
@@ -304,9 +304,9 @@ The edition list, and each edition page: full results, times, replays, inputs, t
 - `assets/js/08-charts-pages.js` lines 262–369:
   - `renderHistory` 263 — edition list
   - `renderEditionDetail` 305 — one edition's page
-- `assets/js/03-sources.js` lines 304–352:
-  - `fillEditionVideo` 309
-  - `fillMapCard` 324
+- `assets/js/03-sources.js` lines 305–353:
+  - `fillEditionVideo` 310
+  - `fillMapCard` 325
 
 Uses: Race sources, Sharing
 
@@ -347,13 +347,13 @@ Uses: Stats engine, Race sources
 
 Every map with its picture, author time, TAS record and how close the winner got.
 
-- `assets/js/03-sources.js` lines 281–303:
-  - `recordProgress` 292
-  - `progressHTML` 299
-- `assets/js/03-sources.js` lines 353–407:
-  - `winnerTimes` 353
-  - `renderMaps` 367 — maps page
-  - `resetSourceCaches` 400
+- `assets/js/03-sources.js` lines 282–304:
+  - `recordProgress` 293
+  - `progressHTML` 300
+- `assets/js/03-sources.js` lines 354–408:
+  - `winnerTimes` 354
+  - `renderMaps` 368 — maps page
+  - `resetSourceCaches` 401
 
 Uses: Data files
 
@@ -410,13 +410,13 @@ Used by: Home & standings, Players & profiles
 
 Copy link (uses the share pages), the Discord results post with pings and clip, and the downloadable season/champion card.
 
-- `assets/js/03-sources.js` lines 408–511:
-  - `loadShareIndex` 415
-  - `shareUrl` 418 — share page address for a player or edition
-  - `wireCopyLink` 427 — Copy link button
-  - `resultsPostText` 435 — Discord results message
-  - `openTextModal` 470
-  - `openResultsPost` 480
+- `assets/js/03-sources.js` lines 409–512:
+  - `loadShareIndex` 416
+  - `shareUrl` 419 — share page address for a player or edition
+  - `wireCopyLink` 428 — Copy link button
+  - `resultsPostText` 436 — Discord results message
+  - `openTextModal` 471
+  - `openResultsPost` 481
 - `assets/js/04-season-data.js` lines 41–147:
   - `loadImage` 42
   - `drawHonorIcon` 49
@@ -590,7 +590,7 @@ npm run check: stamps assets, rebuilds this map, runs the self-test and site-che
 
 Good to know: After changing code: npm run check, then commit index.html, 404.html and docs/project-map.md with the change. site-check serves the site with the headers from _headers and fails on any Content-Security-Policy violation: a new outside service needs a line there.
 
-- `scripts/site-check.mjs` lines 1–452:
+- `scripts/site-check.mjs` lines 1–454:
   - `audit` 21 — accessibility check of a page
   - `headersFor` 40
   - `newPage` 64

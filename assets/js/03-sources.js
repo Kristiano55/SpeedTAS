@@ -206,7 +206,8 @@
           if (!mine) return;
           const best = Math.min(...Object.values(ed).map(x => x.secs)), gap = mine.secs - best;
           row.querySelector('.t-time').textContent = mine.time;
-          row.querySelector('.t-gap').innerHTML = gap < 0.0005 ? '<span class="t-win">Winner</span>' : `<span class="t-plus">+${gap.toFixed(2)}</span>`;
+          // the same hundredth as the winner, but behind on the precise time: +0.00
+          row.querySelector('.t-gap').innerHTML = gap < 0.0005 && row.dataset.tplace === '1' ? '<span class="t-win">Winner</span>' : `<span class="t-plus">+${gap.toFixed(2)}</span>`;
           if (numId(mine.replay) && numId(mine.eventId)) row.querySelector('.t-run').innerHTML = `<a class="run-btn" href="https://tmtas.exchange/events/${numId(mine.eventId)}/replays/${numId(mine.replay)}/download" target="_blank" rel="noopener" title="Download the replay (.Replay.Gbx) from TAS Exchange">Replay</a>`;
         });
       }));

@@ -288,7 +288,7 @@ for (const game of ['tmnf', 'tm20']) {
         target: `${SITE}${hashGame}/edition/${s.key}/${encodeURIComponent(e.edition)}`,
         title: `${s.label} · Edition ${e.edition} · SpeedTAS`,
         description: `${podium} · ${e.field} racers${e.map ? ` · ${e.map.name}${e.map.authors.length ? ' by ' + e.map.authors.join(', ') : ''}` : ''}`,
-        alt: `${s.label} edition ${e.edition} podium`, html: editionCard(e, s, cardTheme), fillWith: { avatars: e.podium.map((r) => [r.name, 64]) },
+        alt: `${s.label} edition ${e.edition} podium`, html: editionCard(e, s, cardTheme), fillWith: { avatars: e.podium.map((r) => [r.name, e.podium.length > 3 ? 54 : 64]) },
       });
     }
   }

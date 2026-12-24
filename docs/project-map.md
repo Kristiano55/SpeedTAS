@@ -361,19 +361,19 @@ Uses: Data files
 
 YouTube uploads: Worker, then the public RSS feed, merged with the saved data/videos.json.
 
-- `assets/js/10-videos.js` lines 1–192:
+- `assets/js/10-videos.js` lines 1–196:
   - `getCachedVideos` 17
   - `setCachedVideos` 26
   - `savedChannelVideos` 32
   - `fetchChannelVideos` 39 — live feed + saved list
   - `fetchLiveChannelVideos` 50
   - `renderVideos` 82 — videos page
-  - `renderVideoGrid` 118
-  - `videoCardCollapsedInner` 138
-  - `videoCardHTML` 149
-  - `toggleVideoCard` 153
-  - `expandCard` 160
-  - `collapseCard` 185
+  - `renderVideoGrid` 121
+  - `videoCardCollapsedInner` 142
+  - `videoCardHTML` 153
+  - `toggleVideoCard` 157
+  - `expandCard` 164
+  - `collapseCard` 189
 
 Uses: Data files, Outside services
 
@@ -383,12 +383,12 @@ Two static pages from Kristiano's own text: #/join (weekly schedule in UK and lo
 
 Good to know: Rules Kristiano hasn't decided yet (tools, noseboost, late or invalid submissions) are listed in a comment in renderRules: don't add them until he does.
 
-- `assets/js/10-videos.js` lines 193–323:
-  - `editionMomentOn` 201
-  - `editionSlots` 208
-  - `slotListHTML` 213
-  - `renderJoin` 216
-  - `renderRules` 259
+- `assets/js/10-videos.js` lines 197–327:
+  - `editionMomentOn` 205
+  - `editionSlots` 212
+  - `slotListHTML` 217
+  - `renderJoin` 220
+  - `renderRules` 263
 
 Uses: Config & seasons
 
@@ -590,7 +590,7 @@ npm run check: stamps assets, rebuilds this map, runs the self-test and site-che
 
 Good to know: After changing code: npm run check, then commit index.html, 404.html and docs/project-map.md with the change. site-check serves the site with the headers from _headers and fails on any Content-Security-Policy violation: a new outside service needs a line there.
 
-- `scripts/site-check.mjs` lines 1–454:
+- `scripts/site-check.mjs` lines 1–455:
   - `audit` 21 — accessibility check of a page
   - `headersFor` 40
   - `newPage` 64

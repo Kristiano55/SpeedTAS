@@ -115,11 +115,15 @@
       });
     }
 
-    function renderVideoGrid(videos) {
+    /* The channel also has uploads that aren't SpeedTAS: only titles that say SpeedTAS are shown. Checked here, so it
+       also covers the live feed and a list the visitor's browser saved earlier. */
+    const isSpeedtasVideo = v => /speed\s*tas/i.test(v.title || '');
+    function renderVideoGrid(allVideos) {
+      const videos = allVideos.filter(isSpeedtasVideo);
       const contentEl = document.getElementById('videosContent');
       if (!contentEl) return;
       if (!videos.length) {
-        contentEl.innerHTML = `<div class="empty-state"><b>No videos yet</b>Nothing has been uploaded to the channel so far.</div>`;
+        contentEl.innerHTML = `<div class="empty-state"><b>No videos yet</b>No SpeedTAS videos have been uploaded so far.</div>`;
         return;
       }
       contentEl.innerHTML = `<div class="video-grid" id="videoGrid">${videos.map(videoCardHTML).join('')}</div>`;

@@ -316,6 +316,7 @@ try {
   await go(d, '#/', 1500);
   await go(d, '#/videos', 2500);
   check(await d.evaluate(() => document.querySelectorAll('.video-card').length > 0), 'videos list from the saved file when YouTube is down');
+  check(await d.evaluate(async () => { const cards = [...document.querySelectorAll('.video-card-title')].map((c) => c.textContent), saved = Object.values((await repoVideos()).videos), own = saved.filter((v) => /speed\s*tas/i.test(v.title)); return cards.length === own.length && cards.every((t) => /speed\s*tas/i.test(t)); }), 'videos page shows every SpeedTAS video and no other uploads');
   await d.click('.video-card'); await d.waitForTimeout(500); // the YouTube player (frame-src in the Content-Security-Policy)
   check(await d.evaluate(() => !!document.querySelector('.video-card iframe, dialog iframe, iframe[src*="youtube"]')), 'a video opens its YouTube player');
   /* Live Google Sheet read as JSONP (<script> from docs.google.com, script-src): answered here with an empty sheet. */

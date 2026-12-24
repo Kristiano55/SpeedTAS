@@ -382,7 +382,8 @@
    "id": 45,
    "title": "SpeedTAS Season2 #5",
    "results": [],
-   "firstSeen": "2026-12-24"
+   "firstSeen": "2026-12-24",
+   "hidden": true
   },
   "6": {
    "id": 46,
@@ -2122,8 +2123,94 @@
   "29": {
    "id": 187,
    "title": "SpeedTAS Season2 #29",
-   "results": [],
-   "firstSeen": "2026-12-24"
+   "results": [
+    {
+     "pos": 1,
+     "entrant": "Qwerter25c",
+     "time": "16.55",
+     "replay": 1144,
+     "player": "Qwerter25c"
+    },
+    {
+     "pos": 2,
+     "entrant": "MidnightEuphoria",
+     "time": "16.65",
+     "replay": 1140,
+     "player": "Midnight"
+    },
+    {
+     "pos": 3,
+     "entrant": "vogtek",
+     "time": "16.91",
+     "replay": 1133,
+     "player": "Vogtek"
+    },
+    {
+     "pos": 4,
+     "entrant": "Thoman",
+     "time": "17.09",
+     "replay": 1145,
+     "player": "Thoman"
+    },
+    {
+     "pos": 5,
+     "entrant": "Sneak",
+     "time": "17.11",
+     "replay": 1137,
+     "player": "Sneak"
+    },
+    {
+     "pos": 6,
+     "entrant": "TejasIsAmazing",
+     "time": "17.93",
+     "replay": 1143,
+     "player": "TejasIsAmazing"
+    },
+    {
+     "pos": 7,
+     "entrant": "Fabi",
+     "time": "18.43",
+     "replay": 1136,
+     "player": "Fabi"
+    },
+    {
+     "pos": 8,
+     "entrant": "logout",
+     "time": "18.65",
+     "replay": 1135,
+     "player": "Logout"
+    },
+    {
+     "pos": 9,
+     "entrant": "NicoReborn",
+     "time": "18.81",
+     "replay": 1139,
+     "player": "NicoReborn"
+    },
+    {
+     "pos": 10,
+     "entrant": "prodii",
+     "time": "20.31",
+     "replay": 1142,
+     "player": "Prodi"
+    },
+    {
+     "pos": 11,
+     "entrant": "Kim",
+     "time": "21.72",
+     "replay": 1131,
+     "player": "Kim"
+    },
+    {
+     "pos": 12,
+     "entrant": "EmilSPlayz",
+     "time": "25.45",
+     "replay": 1138,
+     "player": "Emil"
+    }
+   ],
+   "firstSeen": "2026-12-24",
+   "replaysChecked": true
   },
   "30": {
    "id": 189,
@@ -2968,8 +3055,73 @@
   "45": {
    "id": 265,
    "title": "SpeedTAS Season2 #45 Finale",
-   "results": [],
-   "firstSeen": "2026-12-17"
+   "results": [
+    {
+     "pos": 1,
+     "entrant": "MidnightEuphoria",
+     "time": "14.54",
+     "replay": 2024,
+     "player": "Midnight"
+    },
+    {
+     "pos": 2,
+     "entrant": "Bedeux",
+     "time": "14.54",
+     "replay": 2034,
+     "player": "Bedeux"
+    },
+    {
+     "pos": 3,
+     "entrant": "Rio",
+     "time": "14.57",
+     "replay": 2026,
+     "player": "Rio"
+    },
+    {
+     "pos": 4,
+     "entrant": "Oogy749",
+     "time": "14.80",
+     "replay": 2033,
+     "player": "Oogy749"
+    },
+    {
+     "pos": 5,
+     "entrant": "Sneak",
+     "time": "14.86",
+     "replay": 2032,
+     "player": "Sneak"
+    },
+    {
+     "pos": 6,
+     "entrant": "Gorgman",
+     "time": "15.33",
+     "replay": 2027,
+     "player": "Gorgman"
+    },
+    {
+     "pos": 7,
+     "entrant": "Elliott",
+     "time": "16.57",
+     "replay": 2028,
+     "player": "Elliott"
+    },
+    {
+     "pos": 8,
+     "entrant": "NicoReborn",
+     "time": "16.87",
+     "replay": 2025,
+     "player": "NicoReborn"
+    },
+    {
+     "pos": 9,
+     "entrant": "Kim",
+     "time": "17.94",
+     "replay": 2023,
+     "player": "Kim"
+    }
+   ],
+   "firstSeen": "2026-12-17",
+   "replaysChecked": true
   }
  },
  "tm20": {
@@ -3421,5 +3573,5 @@
    "replaysChecked": true
   }
  },
- "updatedAt": "2026-12-24T16:22:22.234Z"
+ "updatedAt": "2026-12-24T17:16:10.002Z"
 }

@@ -36,9 +36,8 @@ Kristiano55/SpeedTAS-Testing is the old test copy, push to both until Kristiano 
   from `/events/<event>/replays/<replay>/download` (see `docs/project-map.md` → Inputs).
 - Event titles must look like "SpeedTAS S3 #4" / "SpeedTAS Season 3 #4"; S3 maps "SpeedTAS 3 #4" on TMX.
 - Season 2 ends with #45 (28 Nov 2026, counts for points). S2 "Edition 100" is a deliberate special. Season 3:
-  best 9 of 12. The planned start is in Kristiano's notes, not public: `start: null`, `SCHEDULE_BREAKS = []` and
-  `announced: false` in `assets/js/01-config.js` keep it out of the served files. Don't write the date anywhere in
-  this repo (code, docs, commits) until Kristiano says it's public; then fill those three in.
+  best 9 of 12. The start date and breaks are public and live in `assets/js/01-config.js` (`start`,
+  `SCHEDULE_BREAKS`, `announced: true`). For a later season, keep them out of the repo until Kristiano says they're public.
 - Data commits come from `speedtas-bot` (update-data.yml: Saturday every 30 min 17:17–21:47 UTC, Sunday,
   Wednesday). Problems and things to check (ties, unknown names, held-back editions) open a GitHub issue
   labelled `data-update`; the next clean run closes it.

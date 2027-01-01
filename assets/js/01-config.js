@@ -45,17 +45,15 @@
     const SEASON_INFO = {
       s1: {label: 'Season 1', short: 'S1', bestOf: null},
       s2: {label: 'Season 2', short: 'S2', bestOf: null},
-      s3: {label: 'Season 3', short: 'S3', bestOf: 9, editions: 12, start: null, announced: false}
+      s3: {label: 'Season 3', short: 'S3', bestOf: 9, editions: 12, start: '2027-02-06', announced: true}
     };
-    /* start: Lisbon date of the season's first edition ('YYYY-MM-DD'). This file is public, so it stays null until
-       the date is announced (the planned date is in Kristiano's notes). To announce: set start, fill SCHEDULE_BREAKS
-       and set announced: true. Until then the site says "coming soon" with no countdown or Saturday banner, and the
-       data robot's missing-results check (scripts/lib/guard.mjs reads start from here) stays off. */
+    /* start: Lisbon date of the season's first edition ('YYYY-MM-DD'). It drives the countdown, the Saturday banner
+       and the data robot's missing-results check (scripts/lib/guard.mjs reads it from here). This file is public: for
+       a season that isn't announced yet, keep start null, SCHEDULE_BREAKS empty and announced false ("coming soon"). */
     const startAnnounced = info => !!(info && info.start && info.announced !== false);
     const TMNF_SEASON_ORDER = ['s3', 's2', 's1']; // newest first, as shown in the season pickers
-    /* Saturdays without a points edition (mid-season and off-season breaks), Lisbon dates. Empty until the season's
-       dates are announced (they would give the start away); the planned list is in Kristiano's notes. */
-    const SCHEDULE_BREAKS = [];
+    /* Saturdays without a points edition during the season (mid-season break after edition 6), Lisbon dates. */
+    const SCHEDULE_BREAKS = ['2027-03-20'];
     const EDITION_HOUR_LISBON = 18;
     /* Season pickers change the address (#/history/s1), so a shared link, Back and refresh keep the chosen season. */
     const routeHash = path => (GAME === 'tm20' ? '#/tm20' : '#') + path;

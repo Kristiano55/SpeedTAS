@@ -66,13 +66,13 @@ The settings: sheet links, points table, season list (S1, S2, S3 with best 9 of 
 
 Good to know: Change a season's start date, edition count or breaks here. The data robot reads this file too, for the missing-results check.
 
-- `assets/js/01-config.js` lines 1–206:
-  - `goSeason` 62
-  - `labelFor` 73
-  - `seasonOptions` 79
-  - `loaderHTML` 141
-  - `loadSeason1Snapshot` 167
-  - `loadSeason1` 173
+- `assets/js/01-config.js` lines 1–204:
+  - `goSeason` 60
+  - `labelFor` 71
+  - `seasonOptions` 77
+  - `loaderHTML` 139
+  - `loadSeason1Snapshot` 165
+  - `loadSeason1` 171
 Used by: Player names, Loading data, Stats engine, How to join & rules, Guard & report
 
 #### Player names

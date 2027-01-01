@@ -196,31 +196,30 @@
 
     /* ============ INFO PAGES: HOW TO JOIN & RULES ============
        A static page from Kristiano's own text (Discord post, rules notes). Both games share it; the view's
-       game goes first. Editions start at 18:00 UK time (same clock as Lisbon, so the Lisbon helpers apply); the page shows
+       game goes first. TMNF editions start at 18:00 UK time (same clock as Lisbon, so the Lisbon helpers apply); the page shows
        that moment as the visitor's own day and time. */
     const DISCORD_URL = 'https://discord.gg/CCPP9FRHdx';
     const TAS_EXCHANGE_URL = 'https://tmtas.exchange/';
     const DATA_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1g7M1IWvDlqmUkUWB6oSX-HKf7tCpAmaQK_nvNGBEppw/edit?usp=sharing';
     const extLink = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}<span class="sr-only"> (opens in a new tab)</span></a>`;
-    /* This week's Saturday (6) or Sunday (0) at the edition hour, as a real moment, so each visitor can see it on their own clock. */
-    function editionMomentOn(dow) {
+    /* This week's Saturday at the edition hour, as a real moment, so each visitor can see it on their own clock. */
+    function saturdayMoment() {
       const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(new Date()).map(x => [x.type, x.value]));
       const d = new Date(Date.UTC(+p.year, +p.month - 1, +p.day));
-      d.setUTCDate(d.getUTCDate() + (dow - d.getUTCDay() + 7) % 7);
+      d.setUTCDate(d.getUTCDate() + (6 - d.getUTCDay() + 7) % 7);
       return lisbonMoment(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), EDITION_HOUR_LISBON);
     }
-    /* Both games' weekly slot in the visitor's day and time (12 or 24 hour, as their browser is set), the current view's game first. */
-    function editionSlots() {
-      const slots = [{game: 'TMNF', uk: 'Saturday', dow: 6}, {game: 'TM2020', uk: 'Sunday', dow: 0}];
-      if (GAME === 'tm20') slots.reverse();
-      return slots.map(s => {
-        const at = editionMomentOn(s.dow);
-        const timeHTML = `<time datetime="${at.toISOString()}">${escapeHtml(at.toLocaleDateString('en-GB', {weekday: 'long'}))}, ${escapeHtml(at.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'}))}</time>`;
-        return {...s, timeHTML, differs: !!yourTime(at)};
-      });
+    /* TMNF's weekly slot in the visitor's day and time (12 or 24 hour, as their browser is set). TM2020 has no fixed time. */
+    function tmnfSlotHTML() {
+      const at = saturdayMoment();
+      return `<time datetime="${at.toISOString()}">${escapeHtml(at.toLocaleDateString('en-GB', {weekday: 'long'}))}, ${escapeHtml(at.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'}))}</time>`;
     }
+    /* Both games' times, the current view's game first. */
     function slotListHTML() {
-      return `<ul class="info-slots">${editionSlots().map(s => `<li><span class="info-slot-game">${s.game}</span><span><b>Every ${s.timeHTML}</b><span class="info-slot-local">Your time${s.differs ? ` (${s.uk}, 6:00 PM in the UK)` : ''}</span></span></li>`).join('')}</ul>`;
+      const slot = (game, when, note) => `<li><span class="info-slot-game">${game}</span><span><b>${when}</b>${note ? `<span class="info-slot-local">${note}</span>` : ''}</span></li>`;
+      const slots = [slot('TMNF', `Every ${tmnfSlotHTML()}`, `Your time${yourTime(saturdayMoment()) ? ' (Saturday, 6:00 PM in the UK)' : ''}`), slot('TM2020', 'Varies')];
+      if (GAME === 'tm20') slots.reverse();
+      return `<ul class="info-slots">${slots.join('')}</ul>`;
     }
     /* One page for both addresses: #/join (menu, footer) and #/rules (older links). */
     function renderJoin() {
@@ -237,7 +236,7 @@
       <section class="panel info-wide" aria-labelledby="joinSteps">
         <h2 class="section-title" id="joinSteps">Each week</h2>
         <ol class="info-steps">
-          <li><b>Get the map</b><span>Every ${editionSlots().map(s => `${s.timeHTML} (${s.game})`).join(' and ')}, your time, the link to the map is posted in the ${extLink(DISCORD_URL, 'SpeedTAS Discord')}.</span></li>
+          <li><b>Get the map</b><span>The link to the map is posted in the ${extLink(DISCORD_URL, 'SpeedTAS Discord')}. TMNF: every ${tmnfSlotHTML()}, your time. TM2020: the time varies.</span></li>
           <li><b>TAS it in one hour</b><span>You have exactly 1 hour to TAS the map. Fastest time wins.</span></li>
           <li><b>Submit your replay</b><span>Upload your run as a replay file to the edition's event on ${extLink(TAS_EXCHANGE_URL, 'TAS Exchange')} before the deadline.</span></li>
           <li><b>Watch the results</b><span>Results are streamed live in the SpeedTAS Discord shortly after the submission deadline closes.</span></li>

@@ -379,15 +379,15 @@ Uses: Data files, Outside services
 
 #### How to join & rules
 
-One static page from Kristiano's own text, at #/join and (older links) #/rules: weekly schedule in the visitor's own day and time, steps, what's allowed, what you need, late submissions, points table from the config, seasons, ties, event names. First and highlighted in the menu; also linked in the footer and the home page intro.
+One static page from Kristiano's own text, at #/join and (older links) #/rules: TMNF's weekly slot in the visitor's own day and time (TM2020 varies), steps, what's allowed, what you need, late submissions, points table from the config, seasons, ties, event names. First and highlighted in the menu; also linked in the footer and the home page intro.
 
 Good to know: Only put rules here that Kristiano has decided. LLMs are not allowed (1 Jan 2027); noseboost and simbugs neither.
 
-- `assets/js/10-videos.js` lines 197–314:
-  - `editionMomentOn` 206
-  - `editionSlots` 213
-  - `slotListHTML` 222
-  - `renderJoin` 226
+- `assets/js/10-videos.js` lines 197–313:
+  - `saturdayMoment` 206
+  - `tmnfSlotHTML` 213
+  - `slotListHTML` 218
+  - `renderJoin` 225
 
 Uses: Config & seasons
 

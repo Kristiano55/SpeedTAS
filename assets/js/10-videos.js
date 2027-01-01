@@ -194,8 +194,8 @@
       if (v) card.innerHTML = videoCardCollapsedInner(v);
     }
 
-    /* ============ INFO PAGES: HOW TO JOIN, RULES ============
-       Static pages from Kristiano's own text (Discord post, rules notes). Both games share them; the view's
+    /* ============ INFO PAGES: HOW TO JOIN & RULES ============
+       A static page from Kristiano's own text (Discord post, rules notes). Both games share it; the view's
        game goes first. Times are 18:00 UK time (same clock as Lisbon, so the Lisbon helpers apply). */
     const DISCORD_URL = 'https://discord.gg/CCPP9FRHdx';
     const TAS_EXCHANGE_URL = 'https://tmtas.exchange/';
@@ -217,20 +217,23 @@
     function slotListHTML() {
       return `<ul class="info-slots">${editionSlots().map(s => `<li><span class="info-slot-game">${s.game}</span><span><b>Every ${s.day}, 6:00 PM UK time</b>${s.local ? `<span class="info-slot-local">${escapeHtml(s.local)}</span>` : ''}</span></li>`).join('')}</ul>`;
     }
+    /* One page for both addresses: #/join (menu, footer) and #/rules (older links). */
     function renderJoin() {
       const gameName = GAME === 'tm20' ? 'TM2020' : 'TMNF';
+      const places = Object.keys(TM20_POINTS).map(Number).sort((a, b) => a - b);
+      const pts = (table, p) => table[p] ? table[p] : '<span class="info-none" aria-label="No points">–</span>';
       main.innerHTML = `
     <header class="page-head">
-      <div class="kicker">${gameName} · New players</div>
-      <h1>How to <em>join</em></h1>
-      <p>A new map every week and exactly one hour to TAS it. Here's how to take part.</p>
+      <div class="kicker">${gameName} · New players and rules</div>
+      <h1>How to join <em>&amp; rules</em></h1>
+      <p>A new map every week and exactly one hour to TAS it. Here's how to take part, what's allowed and how points are scored.</p>
     </header>
     <div class="info-grid">
       <section class="panel info-wide" aria-labelledby="joinSteps">
         <h2 class="section-title" id="joinSteps">Each week</h2>
         <ol class="info-steps">
           <li><b>Get the map</b><span>Every Saturday (TMNF) and Sunday (TM2020) at 6:00 PM UK time, the link to the map is posted in the ${extLink(DISCORD_URL, 'SpeedTAS Discord')}.</span></li>
-          <li><b>TAS it in one hour</b><span>You have exactly 1 hour to TAS the map.</span></li>
+          <li><b>TAS it in one hour</b><span>You have exactly 1 hour to TAS the map. Fastest time wins.</span></li>
           <li><b>Submit your replay</b><span>Upload your run as a replay file to the edition's event on ${extLink(TAS_EXCHANGE_URL, 'TAS Exchange')} before the deadline.</span></li>
           <li><b>Watch the results</b><span>Results are streamed live in the SpeedTAS Discord shortly after the submission deadline closes.</span></li>
         </ol>
@@ -239,52 +242,20 @@
         <h2 class="section-title" id="joinWhen">When</h2>
         ${slotListHTML()}
       </section>
+      <section class="panel" aria-labelledby="rulesTas">
+        <h2 class="section-title" id="rulesTas">What's allowed</h2>
+        <ul class="info-list">
+          <li><b>LLMs are not allowed.</b> Don't use AI like ChatGPT or Claude to generate or optimize your TAS.</li>
+          <li><b>Noseboost and simbugs are not allowed.</b></li>
+          <li>Any other TAS tool is allowed.</li>
+        </ul>
+      </section>
       <section class="panel" aria-labelledby="joinNeed">
         <h2 class="section-title" id="joinNeed">What you need</h2>
         <ul class="info-list">
           <li>A ${extLink(TAS_EXCHANGE_URL, 'TAS Exchange')} account, to submit your replay.</li>
           <li>The TAS tool for the game you enter (TMNF or TM2020).</li>
           <li>The ${extLink(DISCORD_URL, 'SpeedTAS Discord')}, where the map is posted and the results are streamed.</li>
-        </ul>
-      </section>
-      <section class="panel info-wide" aria-labelledby="joinBoard">
-        <h2 class="section-title" id="joinBoard">Leaderboard</h2>
-        <p class="info-text">Current rankings, stats and the season so far are on this site. Every result is also in the data spreadsheet.</p>
-        <div class="form-row">
-          <a class="btn" href="#/" data-game="tmnf">TMNF standings</a>
-          <a class="btn" href="#/tm20" data-game="tm20">TM2020 standings</a>
-          <a class="btn" href="#/rules">Rules and points</a>
-          <a class="btn" href="${DATA_SHEET_URL}" target="_blank" rel="noopener">Data spreadsheet<span class="sr-only"> (opens in a new tab)</span></a>
-          <a class="btn" href="${DISCORD_URL}" target="_blank" rel="noopener">Join the Discord<span class="sr-only"> (opens in a new tab)</span></a>
-        </div>
-      </section>
-    </div>`;
-    }
-    function renderRules() {
-      const gameName = GAME === 'tm20' ? 'TM2020' : 'TMNF';
-      const places = Object.keys(TM20_POINTS).map(Number).sort((a, b) => a - b);
-      const pts = (table, p) => table[p] ? table[p] : '<span class="info-none" aria-label="No points">–</span>';
-      main.innerHTML = `
-    <header class="page-head">
-      <div class="kicker">${gameName} · Format</div>
-      <h1>The <em>rules</em></h1>
-      <p>How an edition works, how points are scored and how ties are split.</p>
-    </header>
-    <div class="info-grid">
-      <section class="panel" aria-labelledby="rulesFormat">
-        <h2 class="section-title" id="rulesFormat">Format</h2>
-        <ul class="info-list">
-          <li>One map per edition and <b>1 hour</b> to TAS it. Fastest time wins.</li>
-          <li>Submit your run by uploading the replay to the edition's event on ${extLink(TAS_EXCHANGE_URL, 'TAS Exchange')}.</li>
-          <li>TMNF and TM2020 have separate results and separate points.</li>
-        </ul>
-        ${slotListHTML()}
-      </section>
-      <section class="panel" aria-labelledby="rulesTas">
-        <h2 class="section-title" id="rulesTas">What's allowed</h2>
-        <ul class="info-list">
-          <li>Any TAS tool is allowed.</li>
-          <li><b>Not allowed:</b> noseboost and simbugs.</li>
         </ul>
       </section>
       <section class="panel" aria-labelledby="rulesLate">
@@ -301,8 +272,9 @@
           <thead><tr><th scope="col">Place</th><th scope="col" class="r">TMNF</th><th scope="col" class="r">TM2020</th></tr></thead>
           <tbody>${places.map(p => `<tr><th scope="row">P${p}</th><td class="numc r">${pts(TMNF_POINTS, p)}</td><td class="numc r">${pts(TM20_POINTS, p)}</td></tr>`).join('')}</tbody>
         </table></div>
-        <p class="table-foot info-pad">Places below these score no points.</p>
+        <p class="table-foot info-pad">Places below these score no points. TMNF and TM2020 have separate results and separate points.</p>
       </section>
+      <div class="info-stack">
       <section class="panel" aria-labelledby="rulesSeasons">
         <h2 class="section-title" id="rulesSeasons">Seasons</h2>
         <ul class="info-list">
@@ -318,10 +290,20 @@
           <li><b>In the season:</b> equal points are split by most wins, then most 2nd places, then 3rds, and so on, over the results that count.</li>
         </ul>
       </section>
+      </div>
+      <section class="panel info-wide" aria-labelledby="joinBoard">
+        <h2 class="section-title" id="joinBoard">Leaderboard</h2>
+        <p class="info-text">Current rankings, stats and the season so far are on this site. Every result is also in the data spreadsheet.</p>
+        <div class="form-row">
+          <a class="btn" href="#/" data-game="tmnf">TMNF standings</a>
+          <a class="btn" href="#/tm20" data-game="tm20">TM2020 standings</a>
+          <a class="btn" href="${DATA_SHEET_URL}" target="_blank" rel="noopener">Data spreadsheet<span class="sr-only"> (opens in a new tab)</span></a>
+          <a class="btn" href="${DISCORD_URL}" target="_blank" rel="noopener">Questions? Ask in the Discord<span class="sr-only"> (opens in a new tab)</span></a>
+        </div>
+      </section>
       <section class="panel info-wide" aria-labelledby="rulesNames">
         <h2 class="section-title" id="rulesNames">Event names</h2>
         <p class="info-text">For hosts: the site picks up an edition from its TAS Exchange event, so the title has to look like <code>SpeedTAS S3 #4</code> or <code>SpeedTAS Season 3 #4</code> (TMNF) and <code>SpeedTAS TM20 #4</code> (TM2020).</p>
       </section>
-    </div>
-    <div class="form-row info-foot"><a class="btn" href="#/join">How to join</a>${extLink(DISCORD_URL, 'Questions? Ask in the Discord').replace('<a ', '<a class="btn" ')}</div>`;
+    </div>`;
     }

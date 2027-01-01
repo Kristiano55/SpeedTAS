@@ -40,11 +40,11 @@
       setSeasonTheme(null);
       const route = currentRoute();
       /* Before the first load is done (init draws the page then) a click only changes where the visitor ends up. How to
-         join and Rules need no results. */
+         join & rules needs no results. */
       const infoPage = route[0] === 'join' || route[0] === 'rules';
       if (!tmnfData() && !(infoPage && ROUTE_GAME === 'tmnf')) {
         applyTheme(ROUTE_GAME);
-        activate('/' + (route[0] || ''));
+        activate(infoPage ? '/join' : '/' + (route[0] || ''));
         main.innerHTML = loaderHTML('Loading SpeedTAS data...');
         return;
       }
@@ -59,10 +59,10 @@
         return;
       }
       setGame(ROUTE_GAME);
-      /* How to join and Rules don't need results, so they work before TM2020's first edition too. */
+      /* How to join & rules doesn't need results, so it works before TM2020's first edition too. */
       if (infoPage) {
-        activate('/' + route[0]);
-        if (route[0] === 'join') renderJoin(); else renderRules();
+        activate('/join');
+        renderJoin();
         return;
       }
       if (GAME === 'tm20') {

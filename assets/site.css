@@ -293,7 +293,10 @@
     #nav a:hover { color: var(--text); }
     #nav a.active { color: var(--text); }
     #nav a.active::after { transform: scaleX(1); }
-    /* How to join (labelled "Join") and Rules sit in the menu at every width */
+    /* Join & Rules: first in the menu and the only filled link, cut like the TAS half of the logo */
+    #nav a.nav-join { z-index: 0; margin-right: 6px; padding: 0 16px; color: var(--on-accent); }
+    #nav a.nav-join::before { content: ''; position: absolute; z-index: -1; inset: 50% 0 auto; height: 32px; transform: translateY(-50%); background: var(--accent); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: background .15s; }
+    #nav a.nav-join:hover::before { background: var(--text); }
     .search-wrap { position: relative; flex: 1 1 190px; max-width: 250px; min-width: 0; }
     .search-wrap svg { position: absolute; left: 11px; top: 50%; width: 15px; height: 15px; transform: translateY(-50%); color: var(--dim); pointer-events: none; }
     .search-wrap input { width: 100%; height: 38px; padding: 0 34px 0 33px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; outline: none; transition: border-color .15s, background .15s; }
@@ -353,7 +356,9 @@
       #nav a.active::after { transform: scaleY(1); }
       body.menu-open .search-wrap { display: block; }
       body.menu-open #nav { display: grid; }
-      #nav a.nav-extra { display: flex; }
+      #nav a.nav-join { grid-column: 1 / -1; margin-right: 0; background: var(--accent); border-color: var(--accent); }
+      #nav a.nav-join::before { content: none; }
+      #nav a.nav-join.active::after { background: var(--on-accent); }
       body.menu-open .menu-btn { color: var(--accent); border-color: var(--border-strong); }
       body.menu-open .menu-btn .ic-open { display: none; }
       body.menu-open .menu-btn .ic-close { display: block; }
@@ -946,6 +951,8 @@
     /* ============ HOW TO JOIN, RULES ============ */
     .info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
     .info-grid > section { margin: 0; }
+    .info-stack { display: grid; gap: 16px; }
+    .info-stack > section { margin: 0; }
     .info-wide { grid-column: 1 / -1; }
     .info-pad { padding: 20px 20px 0; }
     .panel.flush .table-foot.info-pad { padding: 0 20px 16px; }

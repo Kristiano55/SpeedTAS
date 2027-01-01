@@ -92,11 +92,11 @@ try {
   const d = await newPage({ width: 1440, height: 900 });
   await d.goto(BASE); await d.waitForTimeout(3000);
   check(/standings/i.test(await h1(d)), `home renders ("${await h1(d)}")`);
-  for (const width of [1440, 1280, 1024]) { // How to join and Rules stay in the main menu, header on one row from 1280 px
+  for (const width of [1440, 1280, 1024]) { // Join & Rules is the first menu link, header on one row from 1280 px
     await d.setViewportSize({ width, height: 900 });
     check(await d.evaluate((w) => { const n = document.getElementById('nav'), r = (a) => a.getBoundingClientRect();
-      const ok = [...n.querySelectorAll('.nav-extra')].every((a) => r(a).width > 0 && r(a).right <= r(n).right + 1);
-      return ok && n.scrollWidth <= n.clientWidth && (w < 1280 || document.querySelector('.site-header').getBoundingClientRect().height < 70); }, width), `Join and Rules visible in the menu at ${width} px`);
+      const a = n.querySelector('a'), ok = a.matches('.nav-join') && r(a).width > 0 && r(a).left >= r(n).left - 1;
+      return ok && n.scrollWidth <= n.clientWidth && (w < 1280 || document.querySelector('.site-header').getBoundingClientRect().height < 70); }, width), `Join & Rules is first in the menu, every link fits at ${width} px`);
   }
   await d.setViewportSize({ width: 1440, height: 900 });
   check(await d.evaluate(() => document.querySelectorAll('#leaderboardTable tbody tr:not(.empty-row)').length > 0 || /Season 3/.test(document.querySelector('h1').textContent)), 'home table has rows');
@@ -294,7 +294,7 @@ try {
     await go(d, hash, 1000);
     check(await d.evaluate(() => !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(document.querySelector('main').textContent) && document.querySelector('.site-footer a.active[aria-current="page"]')), `${hash} has no emoji and is marked in the footer`);
   }
-  check(await d.evaluate(() => document.body.classList.contains('game-tm20') && document.querySelector('main a[data-game="tmnf"]').getAttribute('href') === '#/' && document.querySelector('.site-footer a[data-route="/rules"]').getAttribute('href') === '#/tm20/rules'), '#/tm20/join keeps the TM2020 theme, its TMNF link and TM2020 footer links');
+  check(await d.evaluate(() => document.body.classList.contains('game-tm20') && document.querySelector('main a[data-game="tmnf"]').getAttribute('href') === '#/' && document.querySelector('.site-footer a[data-route="/join"]').getAttribute('href') === '#/tm20/join'), '#/tm20/join keeps the TM2020 theme, its TMNF link and TM2020 footer links');
   await go(d, '#/tm20/history/s1', 3000);
   check(await d.evaluate(() => /TM2020/.test(document.querySelector('.kicker').textContent)), '#/tm20/history/s1 stays on TM2020 data');
   await go(d, '#/player/all/xinferno', 3000); // S1 "Inferno" + S2 "xinferno", merged by the one-letter rule

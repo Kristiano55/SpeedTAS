@@ -320,7 +320,7 @@
    "id": "info",
    "parent": "pages",
    "title": "How to join & rules",
-   "what": "One static page from Kristiano's own text, at #/join and (older links) #/rules: weekly schedule in UK and local time, steps, what's allowed, what you need, late submissions, points table from the config, seasons, ties, event names. First and highlighted in the menu; also linked in the footer and the home page intro.",
+   "what": "One static page from Kristiano's own text, at #/join and (older links) #/rules: weekly schedule in the visitor's own day and time, steps, what's allowed, what you need, late submissions, points table from the config, seasons, ties, event names. First and highlighted in the menu; also linked in the footer and the home page intro.",
    "where": [
     {
      "path": "assets/js/10-videos.js",

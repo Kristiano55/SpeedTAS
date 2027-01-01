@@ -379,15 +379,15 @@ Uses: Data files, Outside services
 
 #### How to join & rules
 
-One static page from Kristiano's own text, at #/join and (older links) #/rules: weekly schedule in UK and local time, steps, what's allowed, what you need, late submissions, points table from the config, seasons, ties, event names. First and highlighted in the menu; also linked in the footer and the home page intro.
+One static page from Kristiano's own text, at #/join and (older links) #/rules: weekly schedule in the visitor's own day and time, steps, what's allowed, what you need, late submissions, points table from the config, seasons, ties, event names. First and highlighted in the menu; also linked in the footer and the home page intro.
 
 Good to know: Only put rules here that Kristiano has decided. LLMs are not allowed (1 Jan 2027); noseboost and simbugs neither.
 
-- `assets/js/10-videos.js` lines 197–309:
-  - `editionMomentOn` 205
-  - `editionSlots` 212
-  - `slotListHTML` 217
-  - `renderJoin` 221
+- `assets/js/10-videos.js` lines 197–314:
+  - `editionMomentOn` 206
+  - `editionSlots` 213
+  - `slotListHTML` 222
+  - `renderJoin` 226
 
 Uses: Config & seasons
 
@@ -589,7 +589,7 @@ npm run check: stamps assets, rebuilds this map, runs the self-test and site-che
 
 Good to know: After changing code: npm run check, then commit index.html, 404.html and docs/project-map.md with the change. site-check serves the site with the headers from _headers and fails on any Content-Security-Policy violation: a new outside service needs a line there.
 
-- `scripts/site-check.mjs` lines 1–455:
+- `scripts/site-check.mjs` lines 1–462:
   - `audit` 21 — accessibility check of a page
   - `headersFor` 40
   - `newPage` 64

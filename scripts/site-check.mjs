@@ -295,6 +295,13 @@ try {
     check(await d.evaluate(() => !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(document.querySelector('main').textContent) && document.querySelector('.site-footer a.active[aria-current="page"]')), `${hash} has no emoji and is marked in the footer`);
   }
   check(await d.evaluate(() => document.body.classList.contains('game-tm20') && document.querySelector('main a[data-game="tmnf"]').getAttribute('href') === '#/' && document.querySelector('.site-footer a[data-route="/join"]').getAttribute('href') === '#/tm20/join'), '#/tm20/join keeps the TM2020 theme, its TMNF link and TM2020 footer links');
+  for (const [timezoneId, want] of [['Europe/London', /^Saturday, 18:00 Sunday, 18:00$/], ['Asia/Tokyo', /^Sunday, 0?[23]:00 Monday, 0?[23]:00$/]]) { // edition times follow the visitor's clock
+    const z = await browser.newContext({ timezoneId, locale: 'en-GB' }), p = await z.newPage();
+    await p.goto(BASE + '#/join'); await p.waitForSelector('.info-slots time');
+    const got = await p.evaluate(() => [...document.querySelectorAll('.info-slots time')].map((t) => t.textContent).join(' '));
+    check(want.test(got), `edition times in ${timezoneId}: ${got}`);
+    await z.close();
+  }
   await go(d, '#/tm20/history/s1', 3000);
   check(await d.evaluate(() => /TM2020/.test(document.querySelector('.kicker').textContent)), '#/tm20/history/s1 stays on TM2020 data');
   await go(d, '#/player/all/xinferno', 3000); // S1 "Inferno" + S2 "xinferno", merged by the one-letter rule

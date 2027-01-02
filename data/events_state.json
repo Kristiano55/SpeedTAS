@@ -222,7 +222,9 @@
   "276": "TAS World Cup - Grand Final Map Three",
   "277": "im bored :3",
   "278": "Rio's Shit Fest",
-  "279": "LIC Competition #13"
+  "279": "LIC Competition #13",
+  "280": "Rio's Shit Fest #2",
+  "281": "SpeedTAS TM20 #5"
  },
  "retry": {},
  "hosts": {
@@ -240,6 +242,8 @@
   "276": "charliethepig",
   "277": "Fabi",
   "278": "Rio",
-  "279": "f1uffy"
+  "279": "f1uffy",
+  "280": "Rio",
+  "281": "Kristiano"
  }
 }
